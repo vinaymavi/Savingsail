@@ -8,6 +8,7 @@ These decisions were recorded in the recovered readiness package; reconcile them
 - Feature 2 allows future expense dates and has no user-specified maximum amount. Expense amounts support up to two decimal places.
 - Store expense amounts in SQLite INTEGER as the smallest currency unit. The user chose this range and directed that existing test databases not be migrated during this initial phase.
 - During Feature 2 review, a person can edit and remove drafts and add another. If any draft is invalid or a batch save fails, the entire batch remains unsaved. Closing entry discards unsaved text and drafts.
+- A standalone manually entered expense saves directly from the manual form. A manually added draft within AI review stays in the batch until the person saves it.
 - Feature 2 uses existing tags; creating tags during entry is deferred.
 - One configurable currency applies to all expenses. Changing it changes displayed currency without converting saved amounts.
 - Choose the initial currency from the device region when possible; otherwise request location permission and use location if available, then fall back to USD. Permission timing and mapping remain open.

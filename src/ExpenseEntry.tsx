@@ -5,6 +5,7 @@ import {
   ActivityIndicator,
   Animated,
   KeyboardAvoidingView,
+  Keyboard,
   Modal,
   PanResponder,
   Platform,
@@ -24,7 +25,7 @@ type Draft = {
   description: string;
   tagIds: string[];
 };
-type Page = 'capture' | 'review' | 'edit';
+type Page = 'capture' | 'review' | 'edit' | 'dateOptions' | 'calendar';
 const local = requireNativeModule<{
   availability(): Promise<string>;
   extract(input: string, tags: Tag[]): Promise<Draft[]>;
@@ -33,6 +34,21 @@ const today = () => {
   const date = new Date();
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 };
+
+function dateKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function relativeDate(value: string) {
+  if (value === today()) return 'Today';
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (value === dateKey(yesterday)) return 'Yesterday';
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return value;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
 const blankDraft = (): Draft => ({
   amount: '',
   date: today(),
@@ -51,6 +67,16 @@ const expenseExamples = [
   '500 rupees on fuel',
   '60 rupees on milk',
 ];
+
+function formatPaise(paise: bigint) {
+  return `₹${paise / BigInt(100)}.${String(paise % BigInt(100)).padStart(2, '0')}`;
+}
+
+function amountInPaise(amount: string): bigint | null {
+  if (!/^\d+(?:\.\d{1,2})?$/.test(amount)) return null;
+  const [whole, fraction = ''] = amount.split('.');
+  return BigInt(whole) * BigInt(100) + BigInt(fraction.padEnd(2, '0'));
+}
 
 export default function ExpenseEntry({
   db,
@@ -77,6 +103,12 @@ export default function ExpenseEntry({
   const [availableHeight, setAvailableHeight] = useState(0);
   const [contentHeight, setContentHeight] = useState(0);
   const [inputHeight, setInputHeight] = useState(48);
+  const [footerHeight, setFooterHeight] = useState(0);
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const amounts = drafts.map((item) => amountInPaise(item.amount));
+  const total = amounts.every((amount) => amount !== null)
+    ? amounts.reduce<bigint>((sum, amount) => sum + (amount ?? BigInt(0)), BigInt(0))
+    : null;
   const position = useRef(new Animated.Value(0)).current;
   const overdrag = useRef(new Animated.Value(0)).current;
   const positionValue = useRef(0);
@@ -131,7 +163,7 @@ export default function ExpenseEntry({
   const expandedHeight = Math.max(0, availableHeight * 0.95);
   const collapsedHeight = Math.min(
     expandedHeight,
-    Math.max(340, contentHeight + 150),
+    Math.max(340, contentHeight + 150 + (page === 'review' ? footerHeight : 0)),
   );
   heights.current = { collapsed: collapsedHeight, expanded: expandedHeight };
   const sheetGesture = useRef(
@@ -253,6 +285,24 @@ export default function ExpenseEntry({
     setPage('edit');
   }
 
+  function openDateOptions() {
+    Keyboard.dismiss();
+    setError('');
+    setPage('dateOptions');
+  }
+
+  function chooseDate(date: string) {
+    setDraft((previous) => ({ ...previous, date }));
+    setPage('edit');
+  }
+
+  function openCalendar() {
+    const parts = /^(\d{4})-(\d{2})-(\d{2})$/.exec(draft.date);
+    const selected = parts ? new Date(Number(parts[1]), Number(parts[2]) - 1, 1) : new Date();
+    setCalendarMonth(new Date(selected.getFullYear(), selected.getMonth(), 1));
+    setPage('calendar');
+  }
+
   function confirmDraft() {
     const message = validateExpense({
       ...draft,
@@ -260,6 +310,10 @@ export default function ExpenseEntry({
     });
     if (message) {
       setError(message);
+      return;
+    }
+    if (manual) {
+      void save([draft]);
       return;
     }
     setDrafts((previous) =>
@@ -271,7 +325,7 @@ export default function ExpenseEntry({
     setPage('review');
   }
 
-  async function save() {
+  async function save(expenses: Draft[] = drafts) {
     if (saving.current) return;
     saving.current = true;
     setBusy(true);
@@ -279,7 +333,7 @@ export default function ExpenseEntry({
     try {
       await saveExpenses(
         db,
-        drafts.map((item) => ({
+        expenses.map((item) => ({
           ...item,
           description: item.description || null,
         })),
@@ -332,11 +386,11 @@ export default function ExpenseEntry({
               </Pressable>
             </View>
             <View style={styles.header}>
-              <Pressable onPress={cancel} disabled={saving.current}>
+              <Pressable onPress={page === 'dateOptions' || page === 'calendar' ? () => setPage('edit') : cancel} disabled={saving.current}>
                 <Text style={styles.link}>Cancel</Text>
               </Pressable>
               <Text style={styles.title}>
-                {page === 'review' ? 'Review expenses' : 'Add expense'}
+                {page === 'review' ? 'Review expenses' : page === 'dateOptions' ? 'Expense date' : page === 'calendar' ? 'Choose date' : 'Add expense'}
               </Text>
               <View style={{ width: 45 }} />
             </View>
@@ -352,16 +406,12 @@ export default function ExpenseEntry({
                     <TextInput
                       accessibilityLabel="Describe an expense"
                       multiline
+                      scrollEnabled
                       value={input}
                       onChangeText={setInput}
-                      onContentSizeChange={(event) =>
-                        setInputHeight(
-                          Math.max(
-                            48,
-                            Math.ceil(event.nativeEvent.contentSize.height),
-                          ),
-                        )
-                      }
+                      onContentSizeChange={(event) => {
+                        setInputHeight(Math.max(48, Math.ceil(event.nativeEvent.contentSize.height)));
+                      }}
                       style={[
                         styles.field,
                         styles.description,
@@ -394,21 +444,25 @@ export default function ExpenseEntry({
               )}
               {page === 'review' && (
                 <>
+                  {!!input.trim() && <View style={styles.originalDescription}>
+                    <Text style={styles.originalLabel}>Your description</Text>
+                    <Text style={styles.originalText}>{input}</Text>
+                  </View>}
                   <Text style={styles.label}>
                     {drafts.length} expenses to save
                   </Text>
                   {drafts.map((item, index) => (
                     <View style={styles.card} key={index}>
-                      <Text style={styles.label}>
-                        {item.description || 'Expense'} {item.amount}
-                      </Text>
-                      <Text style={styles.hint}>
-                        {item.date}{' '}
-                        {tags
-                          .filter((tag) => item.tagIds.includes(tag.id))
-                          .map((tag) => tag.name)
-                          .join(', ')}
-                      </Text>
+                      <View style={styles.reviewHeading}>
+                        <Text style={styles.reviewName}>{item.description || 'Expense'}</Text>
+                        <Text style={styles.reviewAmount}>{amounts[index] === null ? item.amount : formatPaise(amounts[index]!)}</Text>
+                      </View>
+                      <View style={styles.reviewMeta}>
+                        <Text style={styles.reviewDate}>{relativeDate(item.date)}</Text>
+                        {tags.filter((tag) => item.tagIds.includes(tag.id)).map((tag) => (
+                          <View style={styles.tagChip} key={tag.id}><Text style={styles.tagText}>{tag.name}</Text></View>
+                        ))}
+                      </View>
                       <View style={styles.row}>
                         <Pressable onPress={() => edit(index)}>
                           <Text style={styles.link}>Edit details</Text>
@@ -431,15 +485,6 @@ export default function ExpenseEntry({
                   >
                     <Text style={styles.link}>+ Add another expense</Text>
                   </Pressable>
-                  <Pressable
-                    style={styles.primary}
-                    disabled={busy || !drafts.length}
-                    onPress={save}
-                  >
-                    <Text style={styles.primaryText}>
-                      Save {drafts.length} expenses
-                    </Text>
-                  </Pressable>
                 </>
               )}
               {page === 'edit' && (
@@ -453,13 +498,10 @@ export default function ExpenseEntry({
                     placeholder="Enter amount"
                     style={styles.field}
                   />
-                  <Text style={styles.label}>Date (YYYY-MM-DD)</Text>
-                  <TextInput
-                    accessibilityLabel="Date"
-                    value={draft.date}
-                    onChangeText={(date) => setDraft({ ...draft, date })}
-                    style={styles.field}
-                  />
+                  <Text style={styles.label}>Date</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Date, ${relativeDate(draft.date)}`} onPress={openDateOptions} style={styles.field}>
+                    <Text style={styles.dateValue}>{relativeDate(draft.date)}</Text>
+                  </Pressable>
                   <Text style={styles.label}>Description · Optional</Text>
                   <TextInput
                     accessibilityLabel="Description"
@@ -487,9 +529,9 @@ export default function ExpenseEntry({
                       </Text>
                     </Pressable>
                   ))}
-                  <Pressable style={styles.primary} onPress={confirmDraft}>
+                  <Pressable style={styles.primary} disabled={busy} onPress={confirmDraft}>
                     <Text style={styles.primaryText}>
-                      {manual ? 'Continue' : 'Done'}
+                      {manual ? 'Save expense' : 'Done'}
                     </Text>
                   </Pressable>
                   <Pressable
@@ -501,6 +543,35 @@ export default function ExpenseEntry({
                   >
                     <Text style={styles.link}>Back</Text>
                   </Pressable>
+                </>
+              )}
+              {page === 'dateOptions' && (
+                <>
+                  <Pressable style={styles.secondary} onPress={() => chooseDate(today())}><Text style={styles.link}>Today · {new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</Text></Pressable>
+                  <Pressable style={styles.secondary} onPress={() => { const date = new Date(); date.setDate(date.getDate() - 1); chooseDate(dateKey(date)); }}><Text style={styles.link}>Yesterday</Text></Pressable>
+                  <Pressable style={styles.primary} onPress={openCalendar}><Text style={styles.primaryText}>Choose a custom date</Text></Pressable>
+                  <Pressable style={styles.secondary} onPress={() => setPage('edit')}><Text style={styles.link}>Back</Text></Pressable>
+                </>
+              )}
+              {page === 'calendar' && (
+                <>
+                  <View style={styles.calendarHeading}>
+                    <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1))} style={styles.calendarArrow}><Text style={styles.link}>‹</Text></Pressable>
+                    <Text style={styles.reviewName}>{calendarMonth.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</Text>
+                    <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1))} style={styles.calendarArrow}><Text style={styles.link}>›</Text></Pressable>
+                  </View>
+                  <View style={styles.calendarGrid}>
+                    {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => <Text key={day} style={styles.weekday}>{day}</Text>)}
+                    {Array.from({ length: calendarMonth.getDay() }, (_, index) => <View key={`empty-${index}`} style={styles.calendarCell} />)}
+                    {Array.from({ length: new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0).getDate() }, (_, index) => {
+                      const date = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), index + 1);
+                      const key = dateKey(date);
+                      const selected = key === draft.date;
+                      return <Pressable key={key} accessibilityRole="button" accessibilityLabel={date.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })} accessibilityState={{ selected }} style={[styles.calendarCell, selected && styles.calendarSelected]} onPress={() => chooseDate(key)}><Text style={styles.dateValue}>{index + 1}</Text></Pressable>;
+                    })}
+                  </View>
+                  <Text style={styles.calendarCaption}>Selected: {relativeDate(draft.date)}</Text>
+                  <Pressable style={styles.secondary} onPress={() => setPage('edit')}><Text style={styles.link}>Cancel</Text></Pressable>
                 </>
               )}
               {busy && (
@@ -519,6 +590,17 @@ export default function ExpenseEntry({
                 </Text>
               ) : null}
             </ScrollView>
+            {page === 'review' && (
+              <View style={styles.reviewFooter} onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}>
+                <View style={styles.reviewHeading}>
+                  <Text style={styles.reviewName}>Total</Text>
+                  <Text style={styles.reviewAmount}>{total === null ? '—' : formatPaise(total)}</Text>
+                </View>
+                <Pressable style={styles.saveButton} disabled={busy || !drafts.length} onPress={() => void save()}>
+                  <Text style={styles.primaryText}>Save {drafts.length} {drafts.length === 1 ? 'expense' : 'expenses'}</Text>
+                </Pressable>
+              </View>
+            )}
           </Animated.View>
         </View>
       </KeyboardAvoidingView>
@@ -575,6 +657,7 @@ const styles = StyleSheet.create({
   placeholderText: { color: '#66667a', fontSize: 16 },
   description: {
     minHeight: 48,
+    width: '100%',
     textAlignVertical: 'top',
     borderColor: '#6654e8',
   },
@@ -603,6 +686,26 @@ const styles = StyleSheet.create({
     padding: 15,
     marginBottom: 12,
   },
+  originalDescription: { backgroundColor: '#f6f7fc', borderColor: '#e0dfeb', borderWidth: 1, borderRadius: 16, padding: 14, marginBottom: 8 },
+  originalLabel: { color: '#66667a', fontSize: 12, fontWeight: '600', marginBottom: 6 },
+  originalText: { color: '#66667a', fontSize: 14 },
+  reviewHeading: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
+  reviewName: { color: '#22205c', fontSize: 16, fontWeight: '600', flexShrink: 1 },
+  reviewAmount: { color: '#22205c', fontSize: 16, fontWeight: '600' },
+  reviewMeta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 6 },
+  reviewDate: { color: '#66667a', fontSize: 13 },
+  tagChip: { backgroundColor: '#e9e7ff', borderRadius: 12, paddingHorizontal: 8, paddingVertical: 4 },
+  tagText: { color: '#6654e8', fontSize: 12 },
+  reviewFooter: { borderTopWidth: 1, borderTopColor: '#e0dfeb', paddingTop: 12, marginTop: 12 },
+  dateValue: { color: '#22205c', fontSize: 16 },
+  calendarHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  calendarArrow: { width: 44, height: 44, borderRadius: 12, backgroundColor: '#e9e7ff', alignItems: 'center', justifyContent: 'center' },
+  calendarGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  weekday: { width: '14.2857%', textAlign: 'center', color: '#66667a', fontSize: 12, paddingVertical: 8 },
+  calendarCell: { width: '14.2857%', height: 44, alignItems: 'center', justifyContent: 'center' },
+  calendarSelected: { backgroundColor: '#e9e7ff', borderRadius: 12 },
+  calendarCaption: { textAlign: 'center', color: '#66667a', marginTop: 12 },
+  saveButton: { backgroundColor: '#6654e8', borderRadius: 12, padding: 16, alignItems: 'center', marginTop: 12 },
   row: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 },
   error: { color: '#b00020', marginTop: 12 },
 });
