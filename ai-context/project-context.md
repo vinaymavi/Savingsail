@@ -10,6 +10,10 @@ The user selected Expo's native icon approach. The expense list now uses a defau
 
 For tags without saved appearances, the user chose a consistent icon from five generic symbols and a fixed color per tag. The current fallback assigns a consistent icon and color from predefined pairs using the tag ID. User-selected tag icons and colors still need storage and an editing interface.
 
+The expense list now has a tappable rounded tag overflow chip that opens a read-only sheet with all tags for that expense. The native icon frames were adjusted for centering. TypeScript and iOS bundling passed; the sheet and icon alignment need visual device verification.
+
+The Expenses header, month selector and list now share one scroll view. The monthly summary is configured to stick below the safe area, and the scroll indicator is hidden. Visual scroll behavior still needs device verification.
+
 Savingsail is an expense management app for individuals, intended for iPhone and iPad, with local-only AI. Detailed scope and supported device and OS versions remain open.
 
 The user wants lightweight project management across chats without AI-DLC. Use the [decision log](decisions.md) and [open questions](open-questions.md) for current context. Record meaningful changes there as work progresses.

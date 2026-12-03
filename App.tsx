@@ -87,6 +87,7 @@ function dateLabel(date: string): string {
 }
 
 function ExpenseList({ expenses }: { expenses: Expense[] }) {
+  const [selectedExpense, setSelectedExpense] = useState<Expense | null>(null);
   const groups = new Map<string, Expense[]>();
   for (const expense of expenses) {
     const items = groups.get(expense.date) ?? [];
@@ -111,7 +112,12 @@ function ExpenseList({ expenses }: { expenses: Expense[] }) {
               >
                 {Platform.OS === 'ios' ? (
                   <Host style={styles.iconHost}>
-                    <NativeIcon name={tagAppearance(item.tags[0]).icon} size={22} color={tagAppearance(item.tags[0]).color} />
+                    <NativeIcon
+                      name={tagAppearance(item.tags[0]).icon}
+                      size={22}
+                      color={tagAppearance(item.tags[0]).color}
+                      style={{ width: 24, height: 24 }}
+                    />
                   </Host>
                 ) : (
                   <Icon asset={artwork.receipt} size={22} />
@@ -127,7 +133,14 @@ function ExpenseList({ expenses }: { expenses: Expense[] }) {
                       </View>
                     ))}
                     {item.tags.length > 2 && (
-                      <Text style={styles.dateText}>+{item.tags.length - 2}</Text>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Show all ${item.tags.length} tags for ${item.description || 'expense'}`}
+                        style={styles.overflowChip}
+                        onPress={() => setSelectedExpense(item)}
+                      >
+                        <Text style={styles.overflowText}>+{item.tags.length - 2}</Text>
+                      </Pressable>
                     )}
                   </View>
                 )}
@@ -137,6 +150,62 @@ function ExpenseList({ expenses }: { expenses: Expense[] }) {
           ))}
         </View>
       ))}
+      <Modal
+        transparent
+        visible={selectedExpense !== null}
+        animationType="slide"
+        onRequestClose={() => setSelectedExpense(null)}
+      >
+        <View style={styles.overlay}>
+          <Pressable
+            style={styles.scrim}
+            accessibilityLabel="Close expense tags"
+            onPress={() => setSelectedExpense(null)}
+          />
+          <View style={styles.tagSheet}>
+            <View style={styles.handle} />
+            <View style={styles.tagSheetHeader}>
+              <View style={styles.tagSheetSpacer} />
+              <Text accessibilityRole="header" style={styles.tagSheetTitle}>Expense tags</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Done"
+                onPress={() => setSelectedExpense(null)}
+                style={styles.tagSheetDone}
+              >
+                <Text style={styles.tagSheetDoneText}>Done</Text>
+              </Pressable>
+            </View>
+            {selectedExpense?.description ? (
+              <Text style={styles.tagSheetDescription}>{selectedExpense.description}</Text>
+            ) : null}
+            <ScrollView contentContainerStyle={styles.tagSheetList}>
+              {selectedExpense?.tags.map((tag) => {
+                const appearance = tagAppearance(tag);
+                return (
+                  <View style={styles.tagSheetRow} key={tag.id}>
+                    <View style={[styles.tagSheetIcon, { backgroundColor: appearance.background }]}>
+                      {Platform.OS === 'ios' ? (
+                        <Host style={styles.smallIconHost}>
+                          <NativeIcon
+                            name={appearance.icon}
+                            size={18}
+                            color={appearance.color}
+                            style={{ width: 20, height: 20 }}
+                          />
+                        </Host>
+                      ) : (
+                        <Icon asset={artwork.receipt} size={18} />
+                      )}
+                    </View>
+                    <Text style={styles.tagSheetLabel}>{tag.name}</Text>
+                  </View>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -251,6 +320,12 @@ export default function App() {
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.container}>
+        <ScrollView
+          contentContainerStyle={styles.expenseScroll}
+          showsVerticalScrollIndicator={false}
+          stickyHeaderIndices={!loading && !error && !firstUse ? [1] : []}
+        >
+        <View>
         <View style={styles.header}>
           <Text accessibilityRole="header" style={styles.title}>
             Expenses
@@ -270,6 +345,21 @@ export default function App() {
         >
           <Text style={styles.selectorText}>{monthLabel} ▾</Text>
         </Pressable>
+        </View>
+        {!loading && !error && !firstUse ? (
+          <View style={styles.stickySummary}>
+            <View style={styles.summary}>
+              <View>
+                <Text style={styles.caption}>Total spent</Text>
+                <Text style={styles.total}>{formatTotal(expenses)}</Text>
+              </View>
+              <View>
+                <Text style={styles.count}>{expenses.length}</Text>
+                <Text style={styles.subtle}>Expenses</Text>
+              </View>
+            </View>
+          </View>
+        ) : <View />}
         {loading ? (
           <ActivityIndicator style={styles.loading} />
         ) : error ? (
@@ -298,17 +388,7 @@ export default function App() {
             <Text style={styles.prompt}>Tap + to add your first expense.</Text>
           </View>
         ) : (
-          <ScrollView contentContainerStyle={styles.expenseScroll}>
-            <View style={styles.summary}>
-              <View>
-                <Text style={styles.caption}>Total spent</Text>
-                <Text style={styles.total}>{formatTotal(expenses)}</Text>
-              </View>
-              <View>
-                <Text style={styles.count}>{expenses.length}</Text>
-                <Text style={styles.subtle}>Expenses</Text>
-              </View>
-            </View>
+          <View>
             {expenses.length === 0 ? (
               <View style={styles.emptyCard}>
                 <Text style={styles.ring}>◌</Text>
@@ -322,8 +402,9 @@ export default function App() {
             ) : (
               <ExpenseList expenses={expenses} />
             )}
-          </ScrollView>
+          </View>
         )}
+        </ScrollView>
         <View style={styles.nav}>
           <View style={styles.navBar} />
           <Pressable
@@ -515,6 +596,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  stickySummary: { backgroundColor: '#f6f7fc' },
   caption: { fontSize: 13, fontWeight: '600', color: '#4d3aaa' },
   total: { fontSize: 37, fontWeight: '600', color: '#22205c' },
   count: {
@@ -587,6 +669,50 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   tagText: { color: '#6654e8', fontSize: 11, fontWeight: '500' },
+  overflowChip: {
+    minWidth: 28,
+    minHeight: 28,
+    borderRadius: 14,
+    paddingHorizontal: 5,
+    backgroundColor: '#e9e7ff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  overflowText: { color: '#4d3aaa', fontSize: 11, fontWeight: '600' },
+  tagSheet: {
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    maxHeight: '75%',
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 32,
+  },
+  tagSheetHeader: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  tagSheetSpacer: { width: 48 },
+  tagSheetTitle: { color: '#22205c', fontSize: 18, fontWeight: '600' },
+  tagSheetDone: { width: 48, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' },
+  tagSheetDoneText: { color: '#6654e8', fontSize: 14, fontWeight: '600' },
+  tagSheetDescription: { color: '#66667a', textAlign: 'center', fontSize: 13, marginBottom: 12 },
+  tagSheetList: { gap: 8 },
+  tagSheetRow: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#f6f7fc',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  tagSheetIcon: { width: 32, height: 32, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  smallIconHost: { width: 20, height: 20 },
+  tagSheetLabel: { color: '#22205c', fontSize: 15, fontWeight: '500' },
   nav: {
     position: 'absolute',
     bottom: 12,
