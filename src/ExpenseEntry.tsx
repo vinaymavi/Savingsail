@@ -1,14 +1,44 @@
 import { requireNativeModule } from 'expo';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, ActivityIndicator, Animated, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Animated,
+  KeyboardAvoidingView,
+  Modal,
+  PanResponder,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { readTags, saveExpenses, Tag, validateExpense } from './database';
 
-type Draft = { amount: string; date: string; description: string; tagIds: string[] };
+type Draft = {
+  amount: string;
+  date: string;
+  description: string;
+  tagIds: string[];
+};
 type Page = 'capture' | 'review' | 'edit';
-const local = requireNativeModule<{ availability(): Promise<string>; extract(input: string, tags: Tag[]): Promise<Draft[]> }>('LocalIntelligence');
-const today = () => { const date = new Date(); return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; };
-const blankDraft = (): Draft => ({ amount: '', date: today(), description: '', tagIds: [] });
+const local = requireNativeModule<{
+  availability(): Promise<string>;
+  extract(input: string, tags: Tag[]): Promise<Draft[]>;
+}>('LocalIntelligence');
+const today = () => {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+};
+const blankDraft = (): Draft => ({
+  amount: '',
+  date: today(),
+  description: '',
+  tagIds: [],
+});
 const expenseExamples = [
   '200 rupees on fruit',
   '100 rupees on tea',
@@ -22,10 +52,20 @@ const expenseExamples = [
   '60 rupees on milk',
 ];
 
-export default function ExpenseEntry({ db, onClose, onSaved }: { db: SQLiteDatabase; onClose(): void; onSaved(): void }) {
+export default function ExpenseEntry({
+  db,
+  onClose,
+  onSaved,
+}: {
+  db: SQLiteDatabase;
+  onClose(): void;
+  onSaved(): void;
+}) {
   const [page, setPage] = useState<Page>('capture');
   const [input, setInput] = useState('');
-  const [example] = useState(() => expenseExamples[Math.floor(Math.random() * expenseExamples.length)]);
+  const [example] = useState(
+    () => expenseExamples[Math.floor(Math.random() * expenseExamples.length)],
+  );
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [draft, setDraft] = useState<Draft>(blankDraft);
   const [editing, setEditing] = useState<number | null>(null);
@@ -45,6 +85,7 @@ export default function ExpenseEntry({ db, onClose, onSaved }: { db: SQLiteDatab
   const reduceMotionRef = useRef(false);
   const saving = useRef(false);
   const requestId = useRef(0);
+
   const settle = (target: number, velocity = 0) => {
     setExpanded(target === 1);
     if (reduceMotionRef.current) {
@@ -52,67 +93,150 @@ export default function ExpenseEntry({ db, onClose, onSaved }: { db: SQLiteDatab
       overdrag.setValue(0);
       return;
     }
-    Animated.spring(position, { toValue: target, velocity, useNativeDriver: false, bounciness: 0, speed: 18 }).start();
-    Animated.spring(overdrag, { toValue: 0, useNativeDriver: false, bounciness: 0, speed: 18 }).start();
+    Animated.spring(position, {
+      toValue: target,
+      velocity,
+      useNativeDriver: false,
+      bounciness: 0,
+      speed: 18,
+    }).start();
+    Animated.spring(overdrag, {
+      toValue: 0,
+      useNativeDriver: false,
+      bounciness: 0,
+      speed: 18,
+    }).start();
   };
+
   useEffect(() => {
     let mounted = true;
-    AccessibilityInfo.isReduceMotionEnabled().then(value => { if (mounted) reduceMotionRef.current = value; });
-    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', value => { reduceMotionRef.current = value; });
-    const listener = position.addListener(({ value }) => { positionValue.current = value; });
-    return () => { mounted = false; subscription.remove(); position.removeListener(listener); };
+    AccessibilityInfo.isReduceMotionEnabled().then((value) => {
+      if (mounted) reduceMotionRef.current = value;
+    });
+    const subscription = AccessibilityInfo.addEventListener(
+      'reduceMotionChanged',
+      (value) => {
+        reduceMotionRef.current = value;
+      },
+    );
+    const listener = position.addListener(({ value }) => {
+      positionValue.current = value;
+    });
+    return () => {
+      mounted = false;
+      subscription.remove();
+      position.removeListener(listener);
+    };
   }, [position]);
   const expandedHeight = Math.max(0, availableHeight * 0.95);
-  const collapsedHeight = Math.min(expandedHeight, Math.max(340, contentHeight + 150));
+  const collapsedHeight = Math.min(
+    expandedHeight,
+    Math.max(340, contentHeight + 150),
+  );
   heights.current = { collapsed: collapsedHeight, expanded: expandedHeight };
-  const sheetGesture = useRef(PanResponder.create({
-    onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dy) > 10,
-    onPanResponderGrant: () => { position.stopAnimation(value => { dragStart.current = value; }); },
-    onPanResponderMove: (_, gesture) => {
-      const distance = heights.current.expanded - heights.current.collapsed;
-      if (distance > 0) position.setValue(Math.max(0, Math.min(1, dragStart.current - gesture.dy / distance)));
-      overdrag.setValue(Math.max(0, gesture.dy - dragStart.current * distance));
-    },
-    onPanResponderRelease: (_, gesture) => {
-      const distance = heights.current.expanded - heights.current.collapsed;
-      const distanceToCollapsed = dragStart.current * distance;
-      if (gesture.dy > distanceToCollapsed + 75 && !saving.current) {
-        requestId.current += 1;
-        onClose();
-        return;
-      }
-      const target = Math.abs(gesture.vy) > 0.4 ? (gesture.vy < 0 ? 1 : 0) : (positionValue.current >= 0.5 ? 1 : 0);
-      settle(target, distance > 0 ? -gesture.vy / distance : 0);
-    },
-    onPanResponderTerminate: () => settle(positionValue.current >= 0.5 ? 1 : 0),
-  })).current;
+  const sheetGesture = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, gesture) => Math.abs(gesture.dy) > 10,
+      onPanResponderGrant: () => {
+        position.stopAnimation((value) => {
+          dragStart.current = value;
+        });
+      },
+      onPanResponderMove: (_, gesture) => {
+        const distance = heights.current.expanded - heights.current.collapsed;
+        if (distance > 0)
+          position.setValue(
+            Math.max(0, Math.min(1, dragStart.current - gesture.dy / distance)),
+          );
+        overdrag.setValue(
+          Math.max(0, gesture.dy - dragStart.current * distance),
+        );
+      },
+      onPanResponderRelease: (_, gesture) => {
+        const distance = heights.current.expanded - heights.current.collapsed;
+        const distanceToCollapsed = dragStart.current * distance;
+        if (gesture.dy > distanceToCollapsed + 75 && !saving.current) {
+          requestId.current += 1;
+          onClose();
+          return;
+        }
+        const target =
+          Math.abs(gesture.vy) > 0.4
+            ? gesture.vy < 0
+              ? 1
+              : 0
+            : positionValue.current >= 0.5
+              ? 1
+              : 0;
+        settle(target, distance > 0 ? -gesture.vy / distance : 0);
+      },
+      onPanResponderTerminate: () =>
+        settle(positionValue.current >= 0.5 ? 1 : 0),
+    }),
+  ).current;
   const active = useRef(true);
-  useEffect(() => { readTags(db).then(setTags).catch(() => setError('Could not load tags.')); return () => { active.current = false; }; }, [db]);
-  const cancel = () => { if (!saving.current) { requestId.current += 1; onClose(); } };
+
+  useEffect(() => {
+    readTags(db)
+      .then(setTags)
+      .catch(() => setError('Could not load tags.'));
+    return () => {
+      active.current = false;
+    };
+  }, [db]);
+
+  const cancel = () => {
+    if (!saving.current) {
+      requestId.current += 1;
+      onClose();
+    }
+  };
+
   async function extract() {
     if (!input.trim() || busy) return;
-    setBusy(true); setError('');
+    setBusy(true);
+    setError('');
     const request = ++requestId.current;
     let timeout: ReturnType<typeof setTimeout> | undefined;
     try {
       const result = await Promise.race([
-        local.availability().then(status => {
-          if (!active.current || request !== requestId.current) throw new Error('Extraction cancelled.');
-          if (status !== 'available') throw new Error(`On-device AI is unavailable (${status}). Please enter the expense manually.`);
+        local.availability().then((status) => {
+          if (!active.current || request !== requestId.current)
+            throw new Error('Extraction cancelled.');
+          if (status !== 'available')
+            throw new Error(
+              `On-device AI is unavailable (${status}). Please enter the expense manually.`,
+            );
           return local.extract(input, tags);
         }),
         new Promise<never>((_, reject) => {
-          timeout = setTimeout(() => reject(new Error('AI extraction took too long. Please try again or enter the expense manually.')), 30000);
+          timeout = setTimeout(
+            () =>
+              reject(
+                new Error(
+                  'AI extraction took too long. Please try again or enter the expense manually.',
+                ),
+              ),
+            30000,
+          );
         }),
       ]);
       if (!active.current || request !== requestId.current) return;
       if (!result.length) setError('No expenses found.');
-      else if (result.some(item => !item.amount.trim())) setError('No amount was provided for at least one expense.');
-      else { setDrafts(result); setPage('review'); }
+      else if (result.some((item) => !item.amount.trim()))
+        setError('No amount was provided for at least one expense.');
+      else {
+        setDrafts(result);
+        setPage('review');
+      }
     } catch (e) {
       if (active.current && request === requestId.current) {
         requestId.current += 1;
-        setError(e instanceof Error ? e.message : 'AI is unavailable. Please enter the expense manually.');
+        setError(
+          e instanceof Error
+            ? e.message
+            : 'AI is unavailable. Please enter the expense manually.',
+        );
         setBusy(false);
       }
     } finally {
@@ -120,30 +244,365 @@ export default function ExpenseEntry({ db, onClose, onSaved }: { db: SQLiteDatab
       if (active.current && request === requestId.current) setBusy(false);
     }
   }
+
   function edit(index: number | null, isManual = false) {
-    setEditing(index); setDraft(index === null ? blankDraft() : { ...drafts[index] }); setManual(isManual); setError(''); setPage('edit');
+    setEditing(index);
+    setDraft(index === null ? blankDraft() : { ...drafts[index] });
+    setManual(isManual);
+    setError('');
+    setPage('edit');
   }
+
   function confirmDraft() {
-    const message = validateExpense({ ...draft, description: draft.description || null });
-    if (message) { setError(message); return; }
-    setDrafts(previous => editing === null ? [...previous, draft] : previous.map((item, index) => index === editing ? draft : item));
-    setError(''); setPage('review');
+    const message = validateExpense({
+      ...draft,
+      description: draft.description || null,
+    });
+    if (message) {
+      setError(message);
+      return;
+    }
+    setDrafts((previous) =>
+      editing === null
+        ? [...previous, draft]
+        : previous.map((item, index) => (index === editing ? draft : item)),
+    );
+    setError('');
+    setPage('review');
   }
+
   async function save() {
     if (saving.current) return;
-    saving.current = true; setBusy(true); setError('');
-    try { await saveExpenses(db, drafts.map(item => ({ ...item, description: item.description || null }))); onSaved(); }
-    catch (e) { setError(e instanceof Error ? e.message : 'Could not save expenses.'); }
-    finally { saving.current = false; if (active.current) setBusy(false); }
+    saving.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      await saveExpenses(
+        db,
+        drafts.map((item) => ({
+          ...item,
+          description: item.description || null,
+        })),
+      );
+      onSaved();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save expenses.');
+    } finally {
+      saving.current = false;
+      if (active.current) setBusy(false);
+    }
   }
-  return <Modal visible transparent animationType="slide" onRequestClose={cancel}><KeyboardAvoidingView style={styles.backdrop} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}><View style={styles.sheetArea} onLayout={event => setAvailableHeight(event.nativeEvent.layout.height)}><Animated.View style={[styles.sheet, { transform: [{ translateY: overdrag }] }, availableHeight > 0 && { height: position.interpolate({ inputRange: [0, 1], outputRange: [collapsedHeight, expandedHeight], extrapolate: 'clamp' }), maxHeight: expandedHeight }]}>
-    <View {...sheetGesture.panHandlers}><Pressable accessibilityRole="button" accessibilityLabel={expanded ? 'Collapse sheet' : 'Expand sheet'} accessibilityState={{ expanded }} onPress={() => settle(expanded ? 0 : 1)} style={styles.handleTarget}><View style={styles.handle} /></Pressable></View><View style={styles.header}><Pressable onPress={cancel} disabled={saving.current}><Text style={styles.link}>Cancel</Text></Pressable><Text style={styles.title}>{page === 'review' ? 'Review expenses' : 'Add expense'}</Text><View style={{ width: 45 }} /></View>
-    <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive" automaticallyAdjustKeyboardInsets={false} onContentSizeChange={(_, height) => setContentHeight(height)}>
-      {page === 'capture' && <><View><TextInput accessibilityLabel="Describe an expense" multiline value={input} onChangeText={setInput} onContentSizeChange={event => setInputHeight(Math.max(48, Math.ceil(event.nativeEvent.contentSize.height)))} style={[styles.field, styles.description, { height: inputHeight }]} />{!input && <View pointerEvents="none" style={styles.placeholder}><Text numberOfLines={1} style={styles.placeholderText}>{example}</Text></View>}</View><Pressable style={styles.primary} disabled={busy || !input.trim()} onPress={extract}><Text style={styles.primaryText}>Review</Text></Pressable><Pressable style={styles.secondary} disabled={busy} onPress={() => edit(null, true)}><Text style={styles.link}>Enter manually</Text></Pressable></>}
-      {page === 'review' && <><Text style={styles.label}>{drafts.length} expenses to save</Text>{drafts.map((item, index) => <View style={styles.card} key={index}><Text style={styles.label}>{item.description || 'Expense'}    {item.amount}</Text><Text style={styles.hint}>{item.date}  {tags.filter(tag => item.tagIds.includes(tag.id)).map(tag => tag.name).join(', ')}</Text><View style={styles.row}><Pressable onPress={() => edit(index)}><Text style={styles.link}>Edit details</Text></Pressable><Pressable onPress={() => setDrafts(previous => previous.filter((_, i) => i !== index))}><Text style={styles.error}>Remove</Text></Pressable></View></View>)}<Pressable style={styles.secondary} onPress={() => edit(null)}><Text style={styles.link}>+ Add another expense</Text></Pressable><Pressable style={styles.primary} disabled={busy || !drafts.length} onPress={save}><Text style={styles.primaryText}>Save {drafts.length} expenses</Text></Pressable></>}
-      {page === 'edit' && <><Text style={styles.label}>Amount</Text><TextInput accessibilityLabel="Amount" keyboardType="decimal-pad" value={draft.amount} onChangeText={amount => setDraft({ ...draft, amount })} placeholder="Enter amount" style={styles.field} /><Text style={styles.label}>Date (YYYY-MM-DD)</Text><TextInput accessibilityLabel="Date" value={draft.date} onChangeText={date => setDraft({ ...draft, date })} style={styles.field} /><Text style={styles.label}>Description · Optional</Text><TextInput accessibilityLabel="Description" value={draft.description} onChangeText={description => setDraft({ ...draft, description })} style={styles.field} /><Text style={styles.label}>Tags · Optional</Text>{tags.map(tag => <Pressable key={tag.id} onPress={() => setDraft({ ...draft, tagIds: draft.tagIds.includes(tag.id) ? draft.tagIds.filter(id => id !== tag.id) : [...draft.tagIds, tag.id] })}><Text style={styles.link}>{draft.tagIds.includes(tag.id) ? '☑' : '☐'} {tag.name}</Text></Pressable>)}<Pressable style={styles.primary} onPress={confirmDraft}><Text style={styles.primaryText}>{manual ? 'Continue' : 'Done'}</Text></Pressable><Pressable style={styles.secondary} onPress={() => { setPage(manual ? 'capture' : 'review'); setError(''); }}><Text style={styles.link}>Back</Text></Pressable></>}
-      {busy && <View><ActivityIndicator /><Text style={styles.hint}>{saving.current ? 'Saving expenses…' : 'Preparing expense drafts…'}</Text></View>}{error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-    </ScrollView>
-  </Animated.View></View></KeyboardAvoidingView></Modal>;
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={cancel}>
+      <KeyboardAvoidingView
+        style={styles.backdrop}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
+        <View
+          style={styles.sheetArea}
+          onLayout={(event) =>
+            setAvailableHeight(event.nativeEvent.layout.height)
+          }
+        >
+          <Animated.View
+            style={[
+              styles.sheet,
+              { transform: [{ translateY: overdrag }] },
+              availableHeight > 0 && {
+                height: position.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [collapsedHeight, expandedHeight],
+                  extrapolate: 'clamp',
+                }),
+                maxHeight: expandedHeight,
+              },
+            ]}
+          >
+            <View {...sheetGesture.panHandlers}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  expanded ? 'Collapse sheet' : 'Expand sheet'
+                }
+                accessibilityState={{ expanded }}
+                onPress={() => settle(expanded ? 0 : 1)}
+                style={styles.handleTarget}
+              >
+                <View style={styles.handle} />
+              </Pressable>
+            </View>
+            <View style={styles.header}>
+              <Pressable onPress={cancel} disabled={saving.current}>
+                <Text style={styles.link}>Cancel</Text>
+              </Pressable>
+              <Text style={styles.title}>
+                {page === 'review' ? 'Review expenses' : 'Add expense'}
+              </Text>
+              <View style={{ width: 45 }} />
+            </View>
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="interactive"
+              automaticallyAdjustKeyboardInsets={false}
+              onContentSizeChange={(_, height) => setContentHeight(height)}
+            >
+              {page === 'capture' && (
+                <>
+                  <View>
+                    <TextInput
+                      accessibilityLabel="Describe an expense"
+                      multiline
+                      value={input}
+                      onChangeText={setInput}
+                      onContentSizeChange={(event) =>
+                        setInputHeight(
+                          Math.max(
+                            48,
+                            Math.ceil(event.nativeEvent.contentSize.height),
+                          ),
+                        )
+                      }
+                      style={[
+                        styles.field,
+                        styles.description,
+                        { height: inputHeight },
+                      ]}
+                    />
+                    {!input && (
+                      <View pointerEvents="none" style={styles.placeholder}>
+                        <Text numberOfLines={1} style={styles.placeholderText}>
+                          {example}
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                  <Pressable
+                    style={styles.primary}
+                    disabled={busy || !input.trim()}
+                    onPress={extract}
+                  >
+                    <Text style={styles.primaryText}>Review</Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.secondary}
+                    disabled={busy}
+                    onPress={() => edit(null, true)}
+                  >
+                    <Text style={styles.link}>Enter manually</Text>
+                  </Pressable>
+                </>
+              )}
+              {page === 'review' && (
+                <>
+                  <Text style={styles.label}>
+                    {drafts.length} expenses to save
+                  </Text>
+                  {drafts.map((item, index) => (
+                    <View style={styles.card} key={index}>
+                      <Text style={styles.label}>
+                        {item.description || 'Expense'} {item.amount}
+                      </Text>
+                      <Text style={styles.hint}>
+                        {item.date}{' '}
+                        {tags
+                          .filter((tag) => item.tagIds.includes(tag.id))
+                          .map((tag) => tag.name)
+                          .join(', ')}
+                      </Text>
+                      <View style={styles.row}>
+                        <Pressable onPress={() => edit(index)}>
+                          <Text style={styles.link}>Edit details</Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={() =>
+                            setDrafts((previous) =>
+                              previous.filter((_, i) => i !== index),
+                            )
+                          }
+                        >
+                          <Text style={styles.error}>Remove</Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  ))}
+                  <Pressable
+                    style={styles.secondary}
+                    onPress={() => edit(null)}
+                  >
+                    <Text style={styles.link}>+ Add another expense</Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.primary}
+                    disabled={busy || !drafts.length}
+                    onPress={save}
+                  >
+                    <Text style={styles.primaryText}>
+                      Save {drafts.length} expenses
+                    </Text>
+                  </Pressable>
+                </>
+              )}
+              {page === 'edit' && (
+                <>
+                  <Text style={styles.label}>Amount</Text>
+                  <TextInput
+                    accessibilityLabel="Amount"
+                    keyboardType="decimal-pad"
+                    value={draft.amount}
+                    onChangeText={(amount) => setDraft({ ...draft, amount })}
+                    placeholder="Enter amount"
+                    style={styles.field}
+                  />
+                  <Text style={styles.label}>Date (YYYY-MM-DD)</Text>
+                  <TextInput
+                    accessibilityLabel="Date"
+                    value={draft.date}
+                    onChangeText={(date) => setDraft({ ...draft, date })}
+                    style={styles.field}
+                  />
+                  <Text style={styles.label}>Description · Optional</Text>
+                  <TextInput
+                    accessibilityLabel="Description"
+                    value={draft.description}
+                    onChangeText={(description) =>
+                      setDraft({ ...draft, description })
+                    }
+                    style={styles.field}
+                  />
+                  <Text style={styles.label}>Tags · Optional</Text>
+                  {tags.map((tag) => (
+                    <Pressable
+                      key={tag.id}
+                      onPress={() =>
+                        setDraft({
+                          ...draft,
+                          tagIds: draft.tagIds.includes(tag.id)
+                            ? draft.tagIds.filter((id) => id !== tag.id)
+                            : [...draft.tagIds, tag.id],
+                        })
+                      }
+                    >
+                      <Text style={styles.link}>
+                        {draft.tagIds.includes(tag.id) ? '☑' : '☐'} {tag.name}
+                      </Text>
+                    </Pressable>
+                  ))}
+                  <Pressable style={styles.primary} onPress={confirmDraft}>
+                    <Text style={styles.primaryText}>
+                      {manual ? 'Continue' : 'Done'}
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    style={styles.secondary}
+                    onPress={() => {
+                      setPage(manual ? 'capture' : 'review');
+                      setError('');
+                    }}
+                  >
+                    <Text style={styles.link}>Back</Text>
+                  </Pressable>
+                </>
+              )}
+              {busy && (
+                <View>
+                  <ActivityIndicator />
+                  <Text style={styles.hint}>
+                    {saving.current
+                      ? 'Saving expenses…'
+                      : 'Preparing expense drafts…'}
+                  </Text>
+                </View>
+              )}
+              {error ? (
+                <Text accessibilityRole="alert" style={styles.error}>
+                  {error}
+                </Text>
+              ) : null}
+            </ScrollView>
+          </Animated.View>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
 }
-const styles = StyleSheet.create({ backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' }, sheetArea: { flex: 1, justifyContent: 'flex-end' }, sheet: { maxHeight: '85%', backgroundColor: 'white', borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 34 }, expandedSheet: { height: '95%', maxHeight: '95%' }, handleTarget: { height: 44, alignItems: 'center', justifyContent: 'center', marginTop: -12, marginBottom: -12 }, handle: { width: 36, height: 4, backgroundColor: '#e0dfeb', borderRadius: 2, alignSelf: 'center' }, header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginVertical: 18 }, title: { color: '#22205c', fontWeight: '600', fontSize: 20 }, field: { borderColor: '#deddeb', borderWidth: 1, borderRadius: 12, backgroundColor: '#f6f7fc', padding: 14, color: '#22205c', fontSize: 16 }, placeholder: { position: 'absolute', left: 15, right: 15, top: 15 }, placeholderText: { color: '#66667a', fontSize: 16 }, description: { minHeight: 48, textAlignVertical: 'top', borderColor: '#6654e8' }, label: { color: '#22205c', fontWeight: '600', marginVertical: 10 }, hint: { color: '#66667a', marginVertical: 8 }, primary: { backgroundColor: '#6654e8', borderRadius: 12, padding: 16, alignItems: 'center', marginTop: 18 }, primaryText: { color: 'white', fontWeight: '600' }, secondary: { padding: 14, alignItems: 'center', marginTop: 8, backgroundColor: '#eeecff', borderRadius: 12 }, link: { color: '#6654e8', fontWeight: '600' }, card: { borderColor: '#e0dfeb', borderWidth: 1, borderRadius: 16, padding: 15, marginBottom: 12 }, row: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }, error: { color: '#b00020', marginTop: 12 } });
+const styles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: 'rgba(0,0,0,0.4)',
+  },
+  sheetArea: { flex: 1, justifyContent: 'flex-end' },
+  sheet: {
+    maxHeight: '85%',
+    backgroundColor: 'white',
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 20,
+    paddingBottom: 34,
+  },
+  expandedSheet: { height: '95%', maxHeight: '95%' },
+  handleTarget: {
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: -12,
+    marginBottom: -12,
+  },
+  handle: {
+    width: 36,
+    height: 4,
+    backgroundColor: '#e0dfeb',
+    borderRadius: 2,
+    alignSelf: 'center',
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginVertical: 18,
+  },
+  title: { color: '#22205c', fontWeight: '600', fontSize: 20 },
+  field: {
+    borderColor: '#deddeb',
+    borderWidth: 1,
+    borderRadius: 12,
+    backgroundColor: '#f6f7fc',
+    padding: 14,
+    color: '#22205c',
+    fontSize: 16,
+  },
+  placeholder: { position: 'absolute', left: 15, right: 15, top: 15 },
+  placeholderText: { color: '#66667a', fontSize: 16 },
+  description: {
+    minHeight: 48,
+    textAlignVertical: 'top',
+    borderColor: '#6654e8',
+  },
+  label: { color: '#22205c', fontWeight: '600', marginVertical: 10 },
+  hint: { color: '#66667a', marginVertical: 8 },
+  primary: {
+    backgroundColor: '#6654e8',
+    borderRadius: 12,
+    padding: 16,
+    alignItems: 'center',
+    marginTop: 18,
+  },
+  primaryText: { color: 'white', fontWeight: '600' },
+  secondary: {
+    padding: 14,
+    alignItems: 'center',
+    marginTop: 8,
+    backgroundColor: '#eeecff',
+    borderRadius: 12,
+  },
+  link: { color: '#6654e8', fontWeight: '600' },
+  card: {
+    borderColor: '#e0dfeb',
+    borderWidth: 1,
+    borderRadius: 16,
+    padding: 15,
+    marginBottom: 12,
+  },
+  row: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 },
+  error: { color: '#b00020', marginTop: 12 },
+});

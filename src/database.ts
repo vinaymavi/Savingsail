@@ -1,12 +1,31 @@
 import * as SQLite from 'expo-sqlite';
 
-export type Expense = { id: number; amount: string; date: string; description: string | null };
-export type ExpenseInput = Omit<Expense, 'id'> & { tagIds?: string[] };
+export type Expense = {
+  id: number;
+  amount: string;
+  date: string;
+  description: string | null;
+  tags: Tag[];
+};
+export type ExpenseInput = Omit<Expense, 'id' | 'tags'> & { tagIds?: string[] };
 export type Tag = { id: string; name: string };
 
+const maxAmountInPaise = BigInt('9223372036854775807');
+
+function amountToPaise(amount: string): bigint {
+  const [whole, fraction = ''] = amount.split('.');
+  return BigInt(whole) * BigInt(100) + BigInt(fraction.padEnd(2, '0'));
+}
+
 export function validateExpense(expense: ExpenseInput): string | null {
-  if (!/^\d+(?:\.\d{1,2})?$/.test(expense.amount) || !/[1-9]/.test(expense.amount)) {
+  if (
+    !/^\d+(?:\.\d{1,2})?$/.test(expense.amount) ||
+    !/[1-9]/.test(expense.amount)
+  ) {
     return 'Enter an amount greater than zero with up to two decimal places.';
+  }
+  if (amountToPaise(expense.amount) > maxAmountInPaise) {
+    return 'Amount exceeds the database limit.';
   }
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(expense.date);
   if (!match) return 'Enter a valid date.';
@@ -16,17 +35,24 @@ export function validateExpense(expense: ExpenseInput): string | null {
   const date = new Date(0);
   date.setUTCHours(0, 0, 0, 0);
   date.setUTCFullYear(year, month - 1, day);
-  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  ) {
     return 'Enter a valid date.';
   }
   return null;
 }
 
 export async function openDatabase() {
-  const db = await SQLite.openDatabaseAsync('savingsail.db');
+  return SQLite.openDatabaseAsync('savingsail.db');
+}
+
+export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
   await db.execAsync(`CREATE TABLE IF NOT EXISTS expenses (
     id INTEGER PRIMARY KEY NOT NULL,
-    amount TEXT NOT NULL,
+    amount INTEGER NOT NULL,
     date TEXT NOT NULL,
     description TEXT
   );
@@ -39,7 +65,12 @@ export async function openDatabase() {
     tag_id TEXT NOT NULL REFERENCES tags(id),
     PRIMARY KEY (expense_id, tag_id)
   );`);
-  return db;
+
+  const columns = await db.getAllAsync<{ name: string; type: string }>('PRAGMA table_info(expenses)');
+  const amountColumn = columns.find((column) => column.name === 'amount');
+  if (amountColumn?.type.toUpperCase() !== 'INTEGER') {
+    throw new Error('The existing database uses an older amount format.');
+  }
 }
 
 export async function readTags(db: SQLite.SQLiteDatabase): Promise<Tag[]> {
@@ -47,30 +78,74 @@ export async function readTags(db: SQLite.SQLiteDatabase): Promise<Tag[]> {
 }
 
 export async function readExpenses(db: SQLite.SQLiteDatabase, month: string) {
-  const expenses = await db.getAllAsync<Expense>(
-    'SELECT id, amount, date, description FROM expenses WHERE date >= ? AND date < ? ORDER BY date DESC, id DESC',
-    `${month}-01`, `${month}-32`
+  const rows = await db.getAllAsync<{
+    id: number;
+    amount: string;
+    date: string;
+    description: string | null;
+    tagId: string | null;
+    tagName: string | null;
+  }>(
+    `SELECT e.id, CAST(e.amount AS TEXT) AS amount, e.date, e.description, t.id AS tagId, t.name AS tagName
+     FROM expenses e
+     LEFT JOIN expense_tags et ON et.expense_id = e.id
+     LEFT JOIN tags t ON t.id = et.tag_id
+     WHERE e.date >= ? AND e.date < ?
+     ORDER BY e.date DESC, e.id DESC, t.name, t.id`,
+    `${month}-01`,
+    `${month}-32`,
   );
-  const total = await db.getFirstAsync<{ count: number }>('SELECT COUNT(*) AS count FROM expenses');
+  const expenses: Expense[] = [];
+  for (const row of rows) {
+    let expense = expenses[expenses.length - 1];
+    if (!expense || expense.id !== row.id) {
+      const paise = BigInt(row.amount);
+      expense = {
+        id: row.id,
+        amount: `${paise / BigInt(100)}.${String(paise % BigInt(100)).padStart(2, '0')}`,
+        date: row.date,
+        description: row.description,
+        tags: [],
+      };
+      expenses.push(expense);
+    }
+    if (row.tagId !== null && row.tagName !== null)
+      expense.tags.push({ id: row.tagId, name: row.tagName });
+  }
+  const total = await db.getFirstAsync<{ count: number }>(
+    'SELECT COUNT(*) AS count FROM expenses',
+  );
   return { expenses, hasAny: (total?.count ?? 0) > 0 };
 }
 
-export async function saveExpenses(db: SQLite.SQLiteDatabase, expenses: ExpenseInput[]) {
+export async function saveExpenses(
+  db: SQLite.SQLiteDatabase,
+  expenses: ExpenseInput[],
+) {
   if (expenses.length === 0) throw new Error('Add at least one expense.');
   for (const expense of expenses) {
     const error = validateExpense(expense);
     if (error) throw new Error(error);
   }
-  await db.withExclusiveTransactionAsync(async transaction => {
+  await db.withExclusiveTransactionAsync(async (transaction) => {
     for (const expense of expenses) {
       const result = await transaction.runAsync(
-        'INSERT INTO expenses (amount, date, description) VALUES (?, ?, ?)',
-        expense.amount, expense.date, expense.description
+        'INSERT INTO expenses (amount, date, description) VALUES (CAST(? AS INTEGER), ?, ?)',
+        amountToPaise(expense.amount).toString(),
+        expense.date,
+        expense.description,
       );
       for (const tagId of new Set(expense.tagIds ?? [])) {
-        const tag = await transaction.getFirstAsync<Tag>('SELECT id, name FROM tags WHERE id = ?', tagId);
+        const tag = await transaction.getFirstAsync<Tag>(
+          'SELECT id, name FROM tags WHERE id = ?',
+          tagId,
+        );
         if (!tag) throw new Error('A selected tag no longer exists.');
-        await transaction.runAsync('INSERT INTO expense_tags (expense_id, tag_id) VALUES (?, ?)', result.lastInsertRowId, tagId);
+        await transaction.runAsync(
+          'INSERT INTO expense_tags (expense_id, tag_id) VALUES (?, ?)',
+          result.lastInsertRowId,
+          tagId,
+        );
       }
     }
   });
