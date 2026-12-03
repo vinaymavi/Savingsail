@@ -1,5 +1,7 @@
 # Savingsail project context
 
+The user requested a feature for the Expenses and Insights performance improvements identified in the code review. Its proposed scope and verification are in [the performance feature draft](performance-improvements-draft.md). The user authorized starting implementation with expense-list virtualization; numeric performance targets and a comparable device baseline remain open.
+
 Feature 3, [developer test data](developer-test-data-draft.md), has development-only controls and an isolated test database. The user confirmed that loading a scenario replaces the previous test data and reported that the interactive flow works. Individual device and failure-case results were not specified.
 
 The user confirmed that each tag has a user-selectable icon and color. The existing tag table and queries currently store only IDs and names; appearance storage and presentation are not implemented.
@@ -67,5 +69,7 @@ Subsequent simulator review on the iPhone 16 Plus: the first-use screen rendered
 The user marked Feature 1 complete on 3 December. The verification gaps, placeholder destinations and currency formatting noted above remain open. The plus button has press animation, a lavender halo and light haptic feedback; physical-device haptic verification remains outstanding.
 
 Feature 2 work started on branch codex/feature-2-expense-entry. The database now has batch validation and an exclusive transaction for expense inserts; the entry screens, tag storage and AI integration remain to be implemented and verified. The preliminary validation rejects more than two decimal places pending the user's decision.
+
+On 3 December the user reported slow switching between Expenses and Insights and insufficient button feedback. The navigation now retains visited screens, refreshes Insights when its data changes, and gives the side navigation buttons pressed and haptic feedback. Interactive verification of the perceived speed and haptics remains pending.
 
 The user supplied the Penpot design and session for Feature 2. The capture, text entry, review and manual entry screens were inspected. A first implementation connects the plus button to text extraction, manual drafts, review and transactional saving with existing-tag associations. TypeScript and an iOS Metro export passed. Device interaction, model accuracy, transaction failure and visual matching remain unverified. The current interface uses a text date field and lacks the designed date picker, review total and populated expense tag presentation. Tag creation remains deferred, so a fresh database currently contains no tags. Feature 2 is incomplete.

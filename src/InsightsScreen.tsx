@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { readExpenses, type Expense } from './database';
@@ -33,7 +33,7 @@ function SpendingTagRow({ tag, total }: { tag: TagTotal; total: bigint }) {
   );
 }
 
-export default function InsightsScreen({ database, revision }: {
+function InsightsScreen({ database, revision }: {
   database: SQLiteDatabase;
   revision: number;
 }) {
@@ -94,7 +94,12 @@ export default function InsightsScreen({ database, revision }: {
 
   return (
     <View style={styles.screen}>
-      {loading ? <ActivityIndicator /> : error ? <Text accessibilityRole="alert">{error}</Text> : (
+      {loading ? (
+        <View style={styles.content}>
+          <Text accessibilityRole="header" style={styles.title}>Insights</Text>
+          <ActivityIndicator accessibilityLabel="Loading insights" />
+        </View>
+      ) : error ? <Text accessibilityRole="alert">{error}</Text> : (
         <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
           <Text accessibilityRole="header" style={styles.title}>Insights</Text>
           <Pressable accessibilityRole="button" style={styles.period} onPress={() => { setPendingMonths(months); setPicker(true); }}>
@@ -187,6 +192,8 @@ export default function InsightsScreen({ database, revision }: {
     </View>
   );
 }
+
+export default memo(InsightsScreen);
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#f6f7fc' },

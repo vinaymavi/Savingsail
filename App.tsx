@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
+  FlatList,
   Alert,
   Animated,
   Platform,
@@ -87,120 +88,20 @@ function dateLabel(date: string): string {
   return expenseDate.toLocaleDateString('en', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-function ExpenseList({ expenses }: { expenses: Expense[] }) {
-  const [selectedExpense, setSelectedExpense] = useState<Expense | null>(null);
-  const groups = new Map<string, Expense[]>();
-  for (const expense of expenses) {
-    const items = groups.get(expense.date) ?? [];
-    items.push(expense);
-    groups.set(expense.date, items);
-  }
+type ExpenseListItem =
+  | { type: 'header'; key: string }
+  | { type: 'summary'; key: string }
+  | { type: 'date'; key: string; date: string; total: string; first: boolean }
+  | { type: 'expense'; key: string; expense: Expense; last: boolean }
+  | { type: 'state'; key: string };
 
-  return (
-    <View style={styles.expenseCard}>
-      {[...groups].map(([date, items]) => (
-        <View key={date}>
-          <View style={styles.dateHeader}>
-            <Text style={styles.dateText}>{dateLabel(date)}</Text>
-            <Text style={styles.dateText}>{formatTotal(items)}</Text>
-          </View>
-          {items.map((item) => (
-            <View style={styles.row} key={item.id}>
-              <View
-                style={[styles.expenseIcon, { backgroundColor: tagAppearance(item.tags[0]).background }]}
-                accessibilityElementsHidden
-                importantForAccessibility="no"
-              >
-                {Platform.OS === 'ios' ? (
-                  <Host style={styles.iconHost}>
-                    <NativeIcon
-                      name={tagAppearance(item.tags[0]).icon}
-                      size={22}
-                      color={tagAppearance(item.tags[0]).color}
-                      style={{ width: 24, height: 24 }}
-                    />
-                  </Host>
-                ) : (
-                  <Icon asset={artwork.receipt} size={22} />
-                )}
-              </View>
-              <View style={styles.rowContent}>
-                <Text style={styles.rowText}>{item.description || 'Expense'}</Text>
-                {item.tags.length > 0 && (
-                  <View style={styles.tagRow}>
-                    {item.tags.slice(0, 2).map((tag) => (
-                      <View style={[styles.tagChip, { backgroundColor: tagAppearance(tag).background }]} key={tag.id}>
-                        <Text style={[styles.tagText, { color: tagAppearance(tag).color }]}>{tag.name}</Text>
-                      </View>
-                    ))}
-                    {item.tags.length > 2 && (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Show all ${item.tags.length} tags for ${item.description || 'expense'}`}
-                        style={styles.overflowChip}
-                        onPress={() => setSelectedExpense(item)}
-                      >
-                        <Text style={styles.overflowText}>+{item.tags.length - 2}</Text>
-                      </Pressable>
-                    )}
-                  </View>
-                )}
-              </View>
-              <Text style={styles.rowAmount}>{formatTotal([item])}</Text>
-            </View>
-          ))}
-        </View>
-      ))}
-      <BottomSheet
-        visible={selectedExpense !== null}
-        onClose={() => setSelectedExpense(null)}
-        closeLabel="Close expense tags"
-      >
-          <View style={styles.tagSheet}>
-            <View style={styles.tagSheetHeader}>
-              <View style={styles.tagSheetSpacer} />
-              <Text accessibilityRole="header" style={styles.tagSheetTitle}>Expense tags</Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Done"
-                onPress={() => setSelectedExpense(null)}
-                style={styles.tagSheetDone}
-              >
-                <Text style={styles.tagSheetDoneText}>Done</Text>
-              </Pressable>
-            </View>
-            {selectedExpense?.description ? (
-              <Text style={styles.tagSheetDescription}>{selectedExpense.description}</Text>
-            ) : null}
-            <ScrollView contentContainerStyle={styles.tagSheetList}>
-              {selectedExpense?.tags.map((tag) => {
-                const appearance = tagAppearance(tag);
-                return (
-                  <View style={styles.tagSheetRow} key={tag.id}>
-                    <View style={[styles.tagSheetIcon, { backgroundColor: appearance.background }]}>
-                      {Platform.OS === 'ios' ? (
-                        <Host style={styles.smallIconHost}>
-                          <NativeIcon
-                            name={appearance.icon}
-                            size={18}
-                            color={appearance.color}
-                            style={{ width: 20, height: 20 }}
-                          />
-                        </Host>
-                      ) : (
-                        <Icon asset={artwork.receipt} size={18} />
-                      )}
-                    </View>
-                    <Text style={styles.tagSheetLabel}>{tag.name}</Text>
-                  </View>
-                );
-              })}
-            </ScrollView>
-          </View>
-      </BottomSheet>
-    </View>
-  );
+const stickySummaryIndices = [1];
+const noStickyIndices: number[] = [];
+
+function expenseListKey(item: ExpenseListItem) {
+  return item.key;
 }
+
 const monthNames = Array.from({ length: 12 }, (_, i) =>
   new Date(2024, i, 1).toLocaleString('en', { month: 'short' }),
 );
@@ -240,7 +141,9 @@ export default function App() {
   const [moreVisible, setMoreVisible] = useState(false);
   const [isTestDatabase, setIsTestDatabase] = useState(false);
   const [entry, setEntry] = useState(false);
+  const [selectedExpense, setSelectedExpense] = useState<Expense | null>(null);
   const [showInsights, setShowInsights] = useState(false);
+  const [hasVisitedInsights, setHasVisitedInsights] = useState(false);
   const [revision, setRevision] = useState(0);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [hasAny, setHasAny] = useState(false);
@@ -251,6 +154,28 @@ export default function App() {
     month: 'long',
     year: 'numeric',
   });
+  const listItems = useMemo<ExpenseListItem[]>(() => {
+    const items: ExpenseListItem[] = [
+      { type: 'header', key: 'header' },
+      { type: 'summary', key: 'summary' },
+    ];
+    const groups = new Map<string, Expense[]>();
+    for (const expense of expenses) {
+      const group = groups.get(expense.date) ?? [];
+      group.push(expense);
+      groups.set(expense.date, group);
+    }
+    let groupIndex = 0;
+    for (const [date, group] of groups) {
+      items.push({ type: 'date', key: `date-${date}`, date, total: formatTotal(group), first: groupIndex === 0 });
+      for (const expense of group) {
+        items.push({ type: 'expense', key: `expense-${expense.id}`, expense, last: expense === expenses[expenses.length - 1] });
+      }
+      groupIndex += 1;
+    }
+    if (expenses.length === 0) items.push({ type: 'state', key: 'state' });
+    return items;
+  }, [expenses]);
   const now = new Date();
   const firstUse =
     !hasAny &&
@@ -310,107 +235,231 @@ export default function App() {
       active = false;
     };
   }, [db, monthKey, revision]);
+  const renderExpenseListItem = useCallback(
+    ({ item: listItem }: { item: ExpenseListItem }) => {
+        if (listItem.type === 'header') {
+          return (
+            <View>
+              <View style={styles.header}>
+                <Text accessibilityRole="header" style={styles.title}>
+                  Expenses
+                </Text>
+                <View accessible accessibilityLabel="Filters">
+                  <Icon asset={artwork.filter} size={24} />
+                </View>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Select month, ${monthLabel}`}
+                style={styles.selector}
+                onPress={() => {
+                  setYear(month.getFullYear());
+                  setPicker(true);
+                }}
+              >
+                <Text style={styles.selectorText}>{monthLabel} ▾</Text>
+              </Pressable>
+            </View>
+          );
+        }
+        if (listItem.type === 'summary') {
+          return !loading && !error && !firstUse ? (
+            <View style={styles.stickySummary}>
+              <View style={styles.summary}>
+                <View>
+                  <Text style={styles.caption}>Total spent</Text>
+                  <Text style={styles.total}>{formatTotal(expenses)}</Text>
+                </View>
+                <View>
+                  <Text style={styles.count}>{expenses.length}</Text>
+                  <Text style={styles.subtle}>Expenses</Text>
+                </View>
+              </View>
+            </View>
+          ) : <View />;
+        }
+        if (listItem.type === 'state') {
+          return loading ? (
+            <ActivityIndicator style={styles.loading} />
+          ) : error ? (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {error}
+            </Text>
+          ) : firstUse ? (
+            <View style={styles.firstEmpty}>
+              <View style={styles.illustration}>
+                <View style={styles.halo}>
+                  <Icon asset={artwork.halo} size={194} />
+                </View>
+                <View style={styles.center}>
+                  <Icon asset={artwork.center} size={144} />
+                </View>
+                <View style={styles.lavender}>
+                  <Icon asset={artwork.lavender} size={12} />
+                </View>
+                <View style={styles.cyan}>
+                  <Icon asset={artwork.cyan} size={10} />
+                </View>
+                <View style={styles.receipt}>
+                  <Icon asset={artwork.receipt} size={60} />
+                </View>
+              </View>
+              <Text style={styles.prompt}>Tap + to add your first expense.</Text>
+            </View>
+          ) : (
+            <View style={styles.emptyCard}>
+              <Text style={styles.ring}>◌</Text>
+              <Text style={styles.emptyTitle}>No expenses in {monthLabel}.</Text>
+              <Text style={styles.subtle}>Try another month or add an expense with +.</Text>
+            </View>
+          );
+        }
+        if (listItem.type === 'date') {
+          return (
+            <View style={[styles.cardPart, listItem.first && styles.cardTop]}>
+              <View style={styles.dateHeader}>
+                <Text style={styles.dateText}>{dateLabel(listItem.date)}</Text>
+                <Text style={styles.dateText}>{listItem.total}</Text>
+              </View>
+            </View>
+          );
+        }
+        const item = listItem.expense;
+        return (
+          <View style={[styles.cardPart, listItem.last && styles.cardBottom]}>
+            <View style={styles.row}>
+              <View
+                style={[styles.expenseIcon, { backgroundColor: tagAppearance(item.tags[0]).background }]}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              >
+                {Platform.OS === 'ios' ? (
+                  <Host style={styles.iconHost}>
+                    <NativeIcon
+                      name={tagAppearance(item.tags[0]).icon}
+                      size={22}
+                      color={tagAppearance(item.tags[0]).color}
+                      style={{ width: 24, height: 24 }}
+                    />
+                  </Host>
+                ) : (
+                  <Icon asset={artwork.receipt} size={22} />
+                )}
+              </View>
+              <View style={styles.rowContent}>
+                <Text style={styles.rowText}>{item.description || 'Expense'}</Text>
+                {item.tags.length > 0 && (
+                  <View style={styles.tagRow}>
+                    {item.tags.slice(0, 2).map((tag) => (
+                      <View style={[styles.tagChip, { backgroundColor: tagAppearance(tag).background }]} key={tag.id}>
+                        <Text style={[styles.tagText, { color: tagAppearance(tag).color }]}>{tag.name}</Text>
+                      </View>
+                    ))}
+                    {item.tags.length > 2 && (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Show all ${item.tags.length} tags for ${item.description || 'expense'}`}
+                        style={styles.overflowChip}
+                        onPress={() => setSelectedExpense(item)}
+                      >
+                        <Text style={styles.overflowText}>+{item.tags.length - 2}</Text>
+                      </Pressable>
+                    )}
+                  </View>
+                )}
+              </View>
+              <Text style={styles.rowAmount}>{formatTotal([item])}</Text>
+            </View>
+          </View>
+        );
+    },
+    [expenses, firstUse, loading, error, month, monthLabel],
+  );
+
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.container}>
-        {showInsights && db ? (
-          <InsightsScreen database={db} revision={revision} />
-        ) : (
-        <ScrollView
-          contentContainerStyle={styles.expenseScroll}
-          showsVerticalScrollIndicator={false}
-          stickyHeaderIndices={!loading && !error && !firstUse ? [1] : []}
+        <View style={[styles.screenArea, showInsights && styles.hiddenScreen]}>
+          <FlatList
+            data={
+              loading || error || firstUse
+                ? listItems.slice(0, 2).concat({ type: 'state', key: 'state' })
+                : listItems
+            }
+            keyExtractor={expenseListKey}
+            contentContainerStyle={styles.expenseScroll}
+            showsVerticalScrollIndicator={false}
+            stickyHeaderIndices={!loading && !error && !firstUse ? stickySummaryIndices : noStickyIndices}
+            renderItem={renderExpenseListItem}
+          />
+        <BottomSheet
+          visible={selectedExpense !== null}
+          onClose={() => setSelectedExpense(null)}
+          closeLabel="Close expense tags"
         >
-        <View>
-        <View style={styles.header}>
-          <Text accessibilityRole="header" style={styles.title}>
-            Expenses
-          </Text>
-          <View accessible accessibilityLabel="Filters">
-            <Icon asset={artwork.filter} size={24} />
-          </View>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Select month, ${monthLabel}`}
-          style={styles.selector}
-          onPress={() => {
-            setYear(month.getFullYear());
-            setPicker(true);
-          }}
-        >
-          <Text style={styles.selectorText}>{monthLabel} ▾</Text>
-        </Pressable>
-        </View>
-        {!loading && !error && !firstUse ? (
-          <View style={styles.stickySummary}>
-            <View style={styles.summary}>
-              <View>
-                <Text style={styles.caption}>Total spent</Text>
-                <Text style={styles.total}>{formatTotal(expenses)}</Text>
+            <View style={styles.tagSheet}>
+              <View style={styles.tagSheetHeader}>
+                <View style={styles.tagSheetSpacer} />
+                <Text accessibilityRole="header" style={styles.tagSheetTitle}>Expense tags</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Done"
+                  onPress={() => setSelectedExpense(null)}
+                  style={styles.tagSheetDone}
+                >
+                  <Text style={styles.tagSheetDoneText}>Done</Text>
+                </Pressable>
               </View>
-              <View>
-                <Text style={styles.count}>{expenses.length}</Text>
-                <Text style={styles.subtle}>Expenses</Text>
-              </View>
+              {selectedExpense?.description ? (
+                <Text style={styles.tagSheetDescription}>{selectedExpense.description}</Text>
+              ) : null}
+              <ScrollView contentContainerStyle={styles.tagSheetList}>
+                {selectedExpense?.tags.map((tag) => {
+                  const appearance = tagAppearance(tag);
+                  return (
+                    <View style={styles.tagSheetRow} key={tag.id}>
+                      <View style={[styles.tagSheetIcon, { backgroundColor: appearance.background }]}>
+                        {Platform.OS === 'ios' ? (
+                          <Host style={styles.smallIconHost}>
+                            <NativeIcon
+                              name={appearance.icon}
+                              size={18}
+                              color={appearance.color}
+                              style={{ width: 20, height: 20 }}
+                            />
+                          </Host>
+                        ) : (
+                          <Icon asset={artwork.receipt} size={18} />
+                        )}
+                      </View>
+                      <Text style={styles.tagSheetLabel}>{tag.name}</Text>
+                    </View>
+                  );
+                })}
+              </ScrollView>
             </View>
+        </BottomSheet>
+        </View>
+        {hasVisitedInsights && db && (
+          <View style={[styles.screenArea, !showInsights && styles.hiddenScreen]}>
+            <InsightsScreen database={db} revision={revision} />
           </View>
-        ) : <View />}
-        {loading ? (
-          <ActivityIndicator style={styles.loading} />
-        ) : error ? (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {error}
-          </Text>
-        ) : firstUse ? (
-          <View style={styles.firstEmpty}>
-            <View style={styles.illustration}>
-              <View style={styles.halo}>
-                <Icon asset={artwork.halo} size={194} />
-              </View>
-              <View style={styles.center}>
-                <Icon asset={artwork.center} size={144} />
-              </View>
-              <View style={styles.lavender}>
-                <Icon asset={artwork.lavender} size={12} />
-              </View>
-              <View style={styles.cyan}>
-                <Icon asset={artwork.cyan} size={10} />
-              </View>
-              <View style={styles.receipt}>
-                <Icon asset={artwork.receipt} size={60} />
-              </View>
-            </View>
-            <Text style={styles.prompt}>Tap + to add your first expense.</Text>
-          </View>
-        ) : (
-          <View>
-            {expenses.length === 0 ? (
-              <View style={styles.emptyCard}>
-                <Text style={styles.ring}>◌</Text>
-                <Text style={styles.emptyTitle}>
-                  No expenses in {monthLabel}.
-                </Text>
-                <Text style={styles.subtle}>
-                  Try another month or add an expense with +.
-                </Text>
-              </View>
-            ) : (
-              <ExpenseList expenses={expenses} />
-            )}
-          </View>
-        )}
-        </ScrollView>
         )}
         <View style={styles.nav}>
           <View style={styles.navBar} />
           <Pressable
-            style={styles.navLeft}
+            style={({ pressed }) => [styles.navLeft, pressed && styles.navPressed]}
             accessibilityRole="button"
             accessibilityLabel={showInsights ? 'Expenses' : 'Insights'}
-            onPress={() =>
-              setShowInsights(!showInsights)
-            }
+            accessibilityState={{ disabled: !db }}
+            disabled={!db}
+            onPressIn={() => {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+            }}
+            onPress={() => {
+              setHasVisitedInsights(true);
+              setShowInsights((visible) => !visible);
+            }}
           >
             <Icon asset={showInsights ? artwork.receipt : artwork.insights} size={24} />
           </Pressable>
@@ -447,9 +496,12 @@ export default function App() {
             </Animated.View>
           </Pressable>
           <Pressable
-            style={styles.navRight}
+            style={({ pressed }) => [styles.navRight, pressed && styles.navPressed]}
             accessibilityRole="button"
             accessibilityLabel="More"
+            onPressIn={() => {
+              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+            }}
             onPress={() => setMoreVisible(true)}
           >
             <Icon asset={artwork.more} size={24} />
@@ -531,6 +583,8 @@ export default function App() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#f6f7fc' },
   container: { flex: 1, paddingHorizontal: 20 },
+  screenArea: { flex: 1 },
+  hiddenScreen: { display: 'none' },
   header: {
     height: 44,
     flexDirection: 'row',
@@ -620,14 +674,25 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   expenseScroll: { paddingBottom: 120 },
-  expenseCard: {
-    marginTop: 16,
+  cardPart: {
     paddingHorizontal: 16,
-    paddingVertical: 12,
     backgroundColor: '#fff',
     borderColor: '#e0dfeb',
-    borderWidth: 1,
-    borderRadius: 16,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+  },
+  cardTop: {
+    marginTop: 16,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+  },
+  cardBottom: {
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomLeftRadius: 16,
+    borderBottomRightRadius: 16,
   },
   dateHeader: {
     minHeight: 32,
@@ -720,6 +785,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#e9e7ff',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  navPressed: {
+    backgroundColor: '#d0cafa',
   },
   navRight: {
     position: 'absolute',
