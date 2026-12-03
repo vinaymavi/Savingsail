@@ -1,5 +1,7 @@
 # Savingsail project context
 
+Feature 3, [developer test data](developer-test-data-draft.md), is a proposed future feature. The user asked to preserve the proposal for later; loading scenarios by replacement or addition remains an open decision.
+
 Savingsail is an expense management app for individuals, intended for iPhone and iPad, with local-only AI. Detailed scope and supported device and OS versions remain open.
 
 The user wants lightweight project management across chats without AI-DLC. Use the [decision log](decisions.md) and [open questions](open-questions.md) for current context. Record meaningful changes there as work progresses.
@@ -39,3 +41,7 @@ Feature 1 implementation started on 3 December. Figma MCP supplied first-use, em
 Subsequent simulator review on the iPhone 16 Plus: the first-use screen rendered with its artwork and three controls. After the user selected August 2026, the simulator showed the corresponding empty-month screen and zero expenses. The simulator SQLite database exists, its expense table is empty and its integrity check passed. The year controls, populated month reads, accessibility, iPad and physical iPhone remain unverified. Navigation destinations are placeholders and currency formatting is incomplete.
 
 The user marked Feature 1 complete on 3 December. The verification gaps, placeholder destinations and currency formatting noted above remain open. The plus button has press animation, a lavender halo and light haptic feedback; physical-device haptic verification remains outstanding.
+
+Feature 2 work started on branch codex/feature-2-expense-entry. The database now has batch validation and an exclusive transaction for expense inserts; the entry screens, tag storage and AI integration remain to be implemented and verified. The preliminary validation rejects more than two decimal places pending the user's decision.
+
+The user supplied the Penpot design and session for Feature 2. The capture, text entry, review and manual entry screens were inspected. A first implementation connects the plus button to text extraction, manual drafts, review and transactional saving with existing-tag associations. TypeScript and an iOS Metro export passed. Device interaction, model accuracy, transaction failure and visual matching remain unverified. The current interface uses a text date field and lacks the designed date picker, review total and populated expense tag presentation. Tag creation remains deferred, so a fresh database currently contains no tags. Feature 2 is incomplete.
