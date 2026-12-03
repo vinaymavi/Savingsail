@@ -2,10 +2,20 @@
 
 These decisions were recorded in the recovered readiness package; reconcile them with original source material if it becomes available.
 
-- Savingsail is for individual expense management on iPhone and iPad, with a preference for local AI.
+- Savingsail is for individual expense management on iPhone and iPad. AI must run locally; server-based AI and cloud AI fallback are not allowed.
 - Manual expense entry requires amount and date; tags and description are optional. The date defaults to today and can be changed.
 - Expense amounts must be greater than zero.
+- Feature 2 allows future expense dates and has no user-specified maximum amount. Expense amounts support up to two decimal places.
+- During Feature 2 review, a person can edit and remove drafts and add another. If any draft is invalid or a batch save fails, the entire batch remains unsaved. Closing entry discards unsaved text and drafts.
+- Feature 2 uses existing tags; creating tags during entry is deferred.
 - One configurable currency applies to all expenses. Changing it changes displayed currency without converting saved amounts.
 - Choose the initial currency from the device region when possible; otherwise request location permission and use location if available, then fall back to USD. Permission timing and mapping remain open.
 - The user identified the linked Neural Aurora Figma file as the latest design.
 - Manage the project using a lightweight process without AI-DLC unless the user explicitly requests it. Coordinate as project manager in Savingsail chats.
+- AI-assisted text-to-expense entry is the current priority. On 3 December the user deferred the app's dedicated speech capture and testing, noting that device dictation can provide text input. The full first-release scope remains open.
+- The AI expense-entry requirements draft was reviewed and accepted for planning; its open questions and implementation approval remain outstanding. See [the draft](ai-expense-entry-draft.md).
+- If an AI expense description omits the amount, show an error on the same screen indicating that no amount was provided. If AI is unavailable, ask the person to switch to manual entry.
+- When no expense is found in the input, show a message and let the person decide what to do next; do not prescribe a next action.
+- AI should provide its best guess for uncertain extracted details; the person reviews the details before submitting.
+- React Native, Expo and TypeScript are the chosen direction for feasibility testing; final stack selection depends on the results.
+- The user has an iPhone 15 Pro running iOS 27.2.1 for physical-device testing. The iPad model and OS remain unconfirmed.

@@ -1,6 +1,6 @@
 # Savingsail project context
 
-Savingsail is an expense management app for individuals, intended for iPhone and iPad, with a preference for local AI. Detailed scope and supported device and OS versions remain open.
+Savingsail is an expense management app for individuals, intended for iPhone and iPad, with local-only AI. Detailed scope and supported device and OS versions remain open.
 
 The user wants lightweight project management across chats without AI-DLC. Use the [decision log](decisions.md) and [open questions](open-questions.md) for current context. Record meaningful changes there as work progresses.
 
@@ -8,4 +8,34 @@ The user identified [Neural Aurora in Figma](https://www.figma.com/design/ElZHhJ
 
 The recovered [readiness package](references/Savingsail-development-readiness.md) and [DEV-V1 candidate register](references/DEV-V1-candidate-source.md) are historical inputs copied on 1 December 2026. Their statements about repository existence, environment, approval and next steps describe the earlier preparation and may be outdated. DEV-V1 is not a frozen specification. The complete original req v1 was not recovered.
 
-Next: review the readiness package and define the first release with the user. Application implementation and further repository modifications require readiness approval or explicit authorization for specific work.
+The [AI expense-entry requirements draft](ai-expense-entry-draft.md) captures the current focus on text input and traces the design. Dedicated speech capture is deferred. The draft is not implementation approval.
+
+The [view-expense happy-path draft](view-expense-draft.md) traces the list and details screens; its scope and acceptance criteria remain proposed.
+
+The user authorized a minimal Expo/React Native/TypeScript setup for feasibility testing. This is not approval of the final stack, first-release scope, or application implementation. Review the readiness package and define the first release with the user; further work requires readiness approval or explicit authorization for the specific work.
+
+Setup verification on 1 December 2026: Node.js 24.12.0, npm 11.6.2 and Xcode 27.2 were available; TypeScript checking, Expo iOS prebuild and an iOS simulator build passed. CocoaPods dependencies installed using the existing rbenv CocoaPods. An iOS 26 iPhone simulator booted and launched the development client; display of the JavaScript screen was not verified. No physical iPhone was listed and physical-device signing remains unverified. npm audit reported a moderate minimatch advisory through Expo's fingerprint dependency; monitor an SDK-compatible fix. AI, speech, Aurora and database feasibility are not yet validated.
+
+Later device setup: the user connected an iPhone 15 Pro, enabled Developer Mode, selected a signing team, and confirmed the initial setup screen appeared on the phone. The user authorized a quick prototype for typed AI extraction and speech first; Aurora and storage checks are deferred. The prototype uses the on-device Apple system model and requires on-device English (India) speech recognition for this test; that speech setting is a test choice, not an approved product language or privacy decision. It has been built and installed; hands-on results remain pending.
+
+Feasibility observations: a typed two-expense example returned only one draft, while a later spoken two-expense example returned both correctly. Initial silent microphone input occurred while Device Hub was interacting with the phone; speech worked after Device Hub was quit. The user authorized an experiment with 2–4-word descriptions and selection of zero or more existing tags. The updated prototype has been built and installed; tag quality and description behavior await device testing and are not approved product rules.
+
+On 2 December the user reported that speaking “two fifty” could produce 50 during the AI-E02 voice test. The stage that lost “two” is still unknown. The prototype now signals readiness on the first microphone buffer and waits for the recognizer’s final text before enabling extraction. The person can also select an alternative if Apple supplies one. The extraction prompt includes a rupee shorthand example and distinguishes it from explicit paise. The updated build launched on the iPhone 15 Pro. Compare the final transcript and draft for “two fifty rupees,” “two hundred and fifty rupees,” and “fifty rupees” to evaluate accuracy on the device.
+
+The follow-up AI-E02 test produced “iPad two ₹50 For lunch For lunch” in the transcript box, before extraction. For this recording the first number word survived, but the price was split. A revised prototype was installed, but the device was locked at the first launch attempt and physical retesting was not recorded.
+
+On 3 December the user redirected feasibility work to text-to-expense entry. Dedicated speech capture and further testing are deferred. Device-provided dictation can be used to enter text, subject to its own settings and privacy characteristics. Continue evaluating local AI extraction of amounts, dates, short descriptions and existing tags. The prototype retains the earlier speech experiment.
+
+On 3 December the user said the feasibility work looked good, expressed intent to start building the real application, and requested a requirements split. The first implementation slice and its outstanding product and design choices remain to be agreed. React Native, Expo and TypeScript remain the feasibility direction until the stack decision is confirmed.
+
+On 3 December the user defined Feature 1 as an empty expense screen with database setup and reads, empty screens, a working month-selection dropdown and three bottom options. The populated Expenses design identifies the bottom controls as a contextual Insights control, Intelligent Plus and More, but the empty-state and month-picker designs still need inspection. Figma returned a View-seat tool-call limit while fetching the month picker. No production feature implementation has started.
+
+The user will provide Figma designs during implementation and requested no further Figma checks until then. Feature 2 is the complete expense-entry flow. Its batch review, all-or-nothing save, cancellation, tags, date and two-decimal amount decisions are recorded in the decision log.
+
+The user authorized building Features 1 and 2 before grooming further features. The user will provide the designs during implementation. The behavior for amounts with more than two decimal places remains unresolved.
+
+Feature 1 implementation started on 3 December. Figma MCP supplied first-use, empty-month and month-picker designs. The project now has an Expo SQLite expense table and month reads, an Expenses screen and month picker. The three navigation destinations currently show placeholders. TypeScript, Metro bundling and an iOS simulator build passed. The simulator displayed an iOS confirmation before opening the development client, so rendered layout, interaction, database reads and physical-device behavior remain unverified. Currency formatting and populated expense presentation need completion.
+
+Subsequent simulator review on the iPhone 16 Plus: the first-use screen rendered with its artwork and three controls. After the user selected August 2026, the simulator showed the corresponding empty-month screen and zero expenses. The simulator SQLite database exists, its expense table is empty and its integrity check passed. The year controls, populated month reads, accessibility, iPad and physical iPhone remain unverified. Navigation destinations are placeholders and currency formatting is incomplete.
+
+The user marked Feature 1 complete on 3 December. The verification gaps, placeholder destinations and currency formatting noted above remain open. The plus button has press animation, a lavender halo and light haptic feedback; physical-device haptic verification remains outstanding.
