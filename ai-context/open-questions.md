@@ -1,7 +1,5 @@
 # Open questions
 
-- For the proposed developer test-data feature, should loading a scenario replace the previous scenario or add to the existing test data?
-
 - Where are the complete original req v1 and approved revisions? Reconcile them with the candidate register when available.
 - What belongs in the first release, and what acceptance criteria and supported device and OS versions apply?
 - What are the rules for editing and deleting saved expenses and managing tags? Which colors should be available, and which single fallback icon and color should existing tags without appearance data receive?

@@ -3,6 +3,7 @@ import { multipleMonthsScenario } from './multipleMonths';
 import { fiftyEntriesScenario } from './fiftyEntries';
 import { hundredEntriesScenario } from './hundredEntries';
 import { threeHundredEntriesScenario } from './threeHundredEntries';
+import { thousandEntriesScenario } from './thousandEntries';
 import type { TestScenario } from './shared';
 
 export function testScenarios(): TestScenario[] {
@@ -12,6 +13,7 @@ export function testScenarios(): TestScenario[] {
     fiftyEntriesScenario(),
     hundredEntriesScenario(),
     threeHundredEntriesScenario(),
+    thousandEntriesScenario(),
   ];
 }
 

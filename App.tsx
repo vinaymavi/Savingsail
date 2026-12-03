@@ -28,6 +28,7 @@ import {
 } from './src/database';
 import ExpenseEntry from './src/ExpenseEntry';
 import MoreSheet from './src/MoreSheet';
+import InsightsScreen from './src/InsightsScreen';
 import { tagAppearance } from './src/expenseIcons';
 
 const artwork = {
@@ -248,6 +249,7 @@ export default function App() {
   const [moreVisible, setMoreVisible] = useState(false);
   const [isTestDatabase, setIsTestDatabase] = useState(false);
   const [entry, setEntry] = useState(false);
+  const [showInsights, setShowInsights] = useState(false);
   const [revision, setRevision] = useState(0);
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [hasAny, setHasAny] = useState(false);
@@ -320,6 +322,9 @@ export default function App() {
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.container}>
+        {showInsights && db ? (
+          <InsightsScreen database={db} revision={revision} />
+        ) : (
         <ScrollView
           contentContainerStyle={styles.expenseScroll}
           showsVerticalScrollIndicator={false}
@@ -405,17 +410,18 @@ export default function App() {
           </View>
         )}
         </ScrollView>
+        )}
         <View style={styles.nav}>
           <View style={styles.navBar} />
           <Pressable
             style={styles.navLeft}
             accessibilityRole="button"
-            accessibilityLabel="Insights"
+            accessibilityLabel={showInsights ? 'Expenses' : 'Insights'}
             onPress={() =>
-              Alert.alert('Insights', 'Coming in a future feature.')
+              setShowInsights(!showInsights)
             }
           >
-            <Icon asset={artwork.insights} size={24} />
+            <Icon asset={showInsights ? artwork.receipt : artwork.insights} size={24} />
           </Pressable>
           <Pressable
             style={styles.navPlus}

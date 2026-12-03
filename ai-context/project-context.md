@@ -1,6 +1,6 @@
 # Savingsail project context
 
-Feature 3, [developer test data](developer-test-data-draft.md), is in progress at the user's request. The More sheet provides development-only controls and an isolated test database. The implementation assumes scenario replacement with confirmation, pending the user's decision on replacement versus addition. Interactive and database failure-path verification remain pending.
+Feature 3, [developer test data](developer-test-data-draft.md), has development-only controls and an isolated test database. The user confirmed that loading a scenario replaces the previous test data and reported that the interactive flow works. Individual device and failure-case results were not specified.
 
 The user confirmed that each tag has a user-selectable icon and color. The existing tag table and queries currently store only IDs and names; appearance storage and presentation are not implemented.
 
@@ -13,6 +13,14 @@ For tags without saved appearances, the user chose a consistent icon from five g
 The expense list now has a tappable rounded tag overflow chip that opens a read-only sheet with all tags for that expense. The native icon frames were adjusted for centering. TypeScript and iOS bundling passed; the sheet and icon alignment need visual device verification.
 
 The Expenses header, month selector and list now share one scroll view. The monthly summary is configured to stick below the safe area, and the scroll indicator is hidden. Visual scroll behavior still needs device verification.
+
+The user marked the recent expense-screen updates, including the tag overflow sheet and sticky summary, complete. Visual device verification noted above remains outstanding.
+
+The user requested Insights feature grooming. A proposed [Insights draft](insights-draft.md) captures the candidate scope and open calculation decisions; its scope and design are not yet approved.
+
+The user said to proceed with Insights. A first implementation adds local totals, 1/2/3/6/12-month periods, trend and previous-period comparison, tag totals and matching expenses. It assumes an Untagged group and current-month-anchored periods. The Penpot budget and AI sections, exact visual match, full filtered Expenses interaction and device verification remain outstanding. TypeScript, iOS bundling and a calculation check passed.
+
+After the user reported a design mismatch and requested persistent bottom navigation, the dashboard was revised against Penpot with a comparison banner, total card, vertical trend chart, tag bars and period/tag sheets. The shared bottom navigation stays visible on Insights. The banner uses a calculated comparison rather than generated AI. Budget data and the full filtered Expenses journey remain unimplemented; visual and interaction verification is pending.
 
 Savingsail is an expense management app for individuals, intended for iPhone and iPad, with local-only AI. Detailed scope and supported device and OS versions remain open.
 
