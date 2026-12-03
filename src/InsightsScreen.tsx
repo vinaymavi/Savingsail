@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { readExpenses, type Expense } from './database';
-import { amountInMinorUnits, summarizeExpenses } from './insights';
+import { amountInMinorUnits, summarizeExpenses, type TagTotal } from './insights';
 import { tagAppearance } from './expenseIcons';
 
 const periods = [1, 2, 3, 6, 12];
@@ -13,6 +13,23 @@ function monthKey(date: Date) {
 
 function formatAmount(amount: bigint) {
   return `${(amount / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${String(amount % 100n).padStart(2, '0')}`;
+}
+
+function SpendingTagRow({ tag, total }: { tag: TagTotal; total: bigint }) {
+  const appearance = tagAppearance(tag.id === null ? undefined : { id: tag.id, name: tag.name });
+  const width = total === 0n ? 0 : Number(tag.amount * 100n / total);
+
+  return (
+    <View style={styles.tagItem}>
+      <View style={styles.tag}>
+        <Text style={styles.name}>{tag.name}</Text>
+        <Text style={styles.name}>{formatAmount(tag.amount)}</Text>
+      </View>
+      <View style={styles.tagTrack}>
+        <View style={[styles.tagBar, { width: `${width}%`, backgroundColor: appearance.color }]} />
+      </View>
+    </View>
+  );
 }
 
 export default function InsightsScreen({ database, revision }: {
@@ -113,15 +130,7 @@ export default function InsightsScreen({ database, revision }: {
                   {summary.tags.length > 5 && <Pressable onPress={() => setShowAll(true)}><Text style={styles.link}>See all</Text></Pressable>}
                 </View>
                 {visibleTags.map((tag) => (
-                  <View key={tag.id ?? '__untagged__'} style={styles.tagItem}>
-                    <View style={styles.tag}>
-                      <Text style={styles.name}>{tag.name}</Text>
-                      <Text style={styles.name}>{formatAmount(tag.amount)}</Text>
-                    </View>
-                    <View style={styles.tagTrack}>
-                      <View style={[styles.tagBar, { width: `${summary.total ? Number(tag.amount * 100n / summary.total) : 0}%`, backgroundColor: tagAppearance(tag.id === null ? undefined : { id: tag.id, name: tag.name }).color }]} />
-                    </View>
-                  </View>
+                  <SpendingTagRow key={tag.id ?? '__untagged__'} tag={tag} total={summary.total} />
                 ))}
               </View>
             </>
@@ -152,15 +161,33 @@ export default function InsightsScreen({ database, revision }: {
         </View></View>
       </Modal>
       <Modal transparent visible={showAll} animationType="slide" onRequestClose={() => setShowAll(false)}>
-        <View style={styles.overlay}><View style={styles.sheet}>
-          <View style={styles.sheetHeader}><Text style={styles.heading}>Spending by tag</Text><Pressable onPress={() => setShowAll(false)}><Text style={styles.link}>Done</Text></Pressable></View>
-          <Text style={styles.label}>{periodLabel}</Text>
-          <ScrollView style={styles.tagSheetScroll}>{summary.tags.map((tag) => (
-            <View key={tag.id ?? '__untagged__'} style={styles.tag}>
-              <Text style={styles.name}>{tag.name}</Text><Text style={styles.name}>{formatAmount(tag.amount)}</Text>
+        <View style={styles.overlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            accessibilityRole="button"
+            accessibilityLabel="Close spending by tag"
+            onPress={() => setShowAll(false)}
+          />
+          <View style={styles.spendingSheet}>
+            <View style={styles.sheetHandle} />
+            <View style={styles.sheetHeader}>
+              <Text accessibilityRole="header" style={styles.heading}>Spending by tag</Text>
+              <Pressable accessibilityRole="button" onPress={() => setShowAll(false)}>
+                <Text style={styles.link}>Done</Text>
+              </Pressable>
             </View>
-          ))}</ScrollView>
-        </View></View>
+            <Text style={styles.label}>{periodLabel}</Text>
+            <ScrollView
+              style={styles.tagSheetScroll}
+              contentContainerStyle={styles.tagSheetCard}
+              showsVerticalScrollIndicator={false}
+            >
+              {summary.tags.map((tag) => (
+                <SpendingTagRow key={tag.id ?? '__untagged__'} tag={tag} total={summary.total} />
+              ))}
+            </ScrollView>
+          </View>
+        </View>
       </Modal>
     </View>
   );
@@ -199,4 +226,30 @@ const styles = StyleSheet.create({
   apply: { backgroundColor: '#6654e8', borderRadius: 10, padding: 14, alignItems: 'center', marginTop: 4 },
   applyText: { color: '#fff', fontWeight: '600' },
   tagSheetScroll: { maxHeight: 420, marginTop: 16 },
+  spendingSheet: {
+    backgroundColor: '#f6f7fc',
+    maxHeight: '85%',
+    paddingHorizontal: 20,
+    paddingTop: 12,
+    paddingBottom: 32,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+  },
+  sheetHandle: {
+    alignSelf: 'center',
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#e0dfeb',
+    marginBottom: 16,
+  },
+  tagSheetCard: {
+    backgroundColor: '#fff',
+    borderColor: '#e0dfeb',
+    borderWidth: 1,
+    borderRadius: 16,
+    paddingHorizontal: 16,
+    paddingTop: 2,
+    paddingBottom: 12,
+  },
 });
