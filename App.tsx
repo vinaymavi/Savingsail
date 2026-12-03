@@ -5,6 +5,7 @@ import {
   Alert,
   Animated,
   Modal,
+  Platform,
   Pressable,
   SafeAreaView,
   ScrollView,
@@ -16,6 +17,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { Asset } from 'expo-asset';
 import { SvgUri } from 'react-native-svg';
+import { Host, Icon as NativeIcon } from '@expo/ui';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import {
   Expense,
@@ -26,6 +28,7 @@ import {
 } from './src/database';
 import ExpenseEntry from './src/ExpenseEntry';
 import MoreSheet from './src/MoreSheet';
+import { tagAppearance } from './src/expenseIcons';
 
 const artwork = {
   more: require('./assets/figma/more.svg'),
@@ -67,7 +70,75 @@ function formatTotal(expenses: Expense[]) {
       throw new Error('Invalid saved amount');
     return sum + BigInt(whole) * BigInt(100) + BigInt(fraction.padEnd(2, '0'));
   }, BigInt(0));
-  return `${total / BigInt(100)}.${String(total % BigInt(100)).padStart(2, '0')}`;
+  const whole = (total / BigInt(100)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `${whole}.${String(total % BigInt(100)).padStart(2, '0')}`;
+}
+
+function dateLabel(date: string): string {
+  const [year, month, day] = date.split('-').map(Number);
+  const expenseDate = new Date(year, month - 1, day);
+  const today = new Date();
+  const todayKey = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const yesterday = new Date(todayKey);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (expenseDate.getTime() === todayKey.getTime()) return 'Today';
+  if (expenseDate.getTime() === yesterday.getTime()) return 'Yesterday';
+  return expenseDate.toLocaleDateString('en', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function ExpenseList({ expenses }: { expenses: Expense[] }) {
+  const groups = new Map<string, Expense[]>();
+  for (const expense of expenses) {
+    const items = groups.get(expense.date) ?? [];
+    items.push(expense);
+    groups.set(expense.date, items);
+  }
+
+  return (
+    <View style={styles.expenseCard}>
+      {[...groups].map(([date, items]) => (
+        <View key={date}>
+          <View style={styles.dateHeader}>
+            <Text style={styles.dateText}>{dateLabel(date)}</Text>
+            <Text style={styles.dateText}>{formatTotal(items)}</Text>
+          </View>
+          {items.map((item) => (
+            <View style={styles.row} key={item.id}>
+              <View
+                style={[styles.expenseIcon, { backgroundColor: tagAppearance(item.tags[0]).background }]}
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+              >
+                {Platform.OS === 'ios' ? (
+                  <Host style={styles.iconHost}>
+                    <NativeIcon name={tagAppearance(item.tags[0]).icon} size={22} color={tagAppearance(item.tags[0]).color} />
+                  </Host>
+                ) : (
+                  <Icon asset={artwork.receipt} size={22} />
+                )}
+              </View>
+              <View style={styles.rowContent}>
+                <Text style={styles.rowText}>{item.description || 'Expense'}</Text>
+                {item.tags.length > 0 && (
+                  <View style={styles.tagRow}>
+                    {item.tags.slice(0, 2).map((tag) => (
+                      <View style={[styles.tagChip, { backgroundColor: tagAppearance(tag).background }]} key={tag.id}>
+                        <Text style={[styles.tagText, { color: tagAppearance(tag).color }]}>{tag.name}</Text>
+                      </View>
+                    ))}
+                    {item.tags.length > 2 && (
+                      <Text style={styles.dateText}>+{item.tags.length - 2}</Text>
+                    )}
+                  </View>
+                )}
+              </View>
+              <Text style={styles.rowAmount}>{formatTotal([item])}</Text>
+            </View>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
 }
 const monthNames = Array.from({ length: 12 }, (_, i) =>
   new Date(2024, i, 1).toLocaleString('en', { month: 'short' }),
@@ -227,7 +298,7 @@ export default function App() {
             <Text style={styles.prompt}>Tap + to add your first expense.</Text>
           </View>
         ) : (
-          <ScrollView>
+          <ScrollView contentContainerStyle={styles.expenseScroll}>
             <View style={styles.summary}>
               <View>
                 <Text style={styles.caption}>Total spent</Text>
@@ -249,14 +320,7 @@ export default function App() {
                 </Text>
               </View>
             ) : (
-              expenses.map((item) => (
-                <View style={styles.row} key={item.id}>
-                  <Text style={styles.rowText}>
-                    {item.description || item.date}
-                  </Text>
-                  <Text style={styles.rowText}>{item.amount}</Text>
-                </View>
-              ))
+              <ExpenseList expenses={expenses} />
             )}
           </ScrollView>
         )}
@@ -478,12 +542,51 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   row: {
-    padding: 16,
-    backgroundColor: 'white',
+    paddingVertical: 8,
+    minHeight: 60,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 12,
+  },
+  expenseScroll: { paddingBottom: 120 },
+  expenseCard: {
+    marginTop: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    backgroundColor: '#fff',
+    borderColor: '#e0dfeb',
+    borderWidth: 1,
+    borderRadius: 16,
+  },
+  dateHeader: {
+    minHeight: 32,
+    paddingTop: 8,
+    paddingBottom: 4,
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
-  rowText: { color: '#22205c', fontSize: 15 },
+  dateText: { color: '#66667a', fontSize: 13 },
+  rowContent: { flex: 1, gap: 4 },
+  expenseIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 8,
+    backgroundColor: '#e9e7ff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconHost: { width: 24, height: 24 },
+  rowText: { color: '#22205c', fontSize: 15, fontWeight: '500' },
+  rowAmount: { color: '#22205c', fontSize: 15, fontWeight: '600' },
+  tagRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  tagChip: {
+    backgroundColor: '#e9e7ff',
+    borderRadius: 12,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+  },
+  tagText: { color: '#6654e8', fontSize: 11, fontWeight: '500' },
   nav: {
     position: 'absolute',
     bottom: 12,

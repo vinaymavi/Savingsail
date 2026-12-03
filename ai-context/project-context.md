@@ -2,6 +2,14 @@
 
 Feature 3, [developer test data](developer-test-data-draft.md), is in progress at the user's request. The More sheet provides development-only controls and an isolated test database. The implementation assumes scenario replacement with confirmation, pending the user's decision on replacement versus addition. Interactive and database failure-path verification remain pending.
 
+The user confirmed that each tag has a user-selectable icon and color. The existing tag table and queries currently store only IDs and names; appearance storage and presentation are not implemented.
+
+The populated expense list now groups database expenses by date, shows daily subtotals and tag names, and adds bottom scroll clearance. Amounts use grouped digits without a currency symbol until currency formatting is implemented. Tag icons and user-selected colors are pending. TypeScript and iOS bundling passed; visual device verification is pending.
+
+The user selected Expo's native icon approach. The expense list now uses a default SF Symbol through Expo UI on iOS; per-tag icon and color storage and selection remain pending. The new native dependency requires rebuilding the development app before device verification.
+
+For tags without saved appearances, the user chose a consistent icon from five generic symbols and a fixed color per tag. The current fallback assigns a consistent icon and color from predefined pairs using the tag ID. User-selected tag icons and colors still need storage and an editing interface.
+
 Savingsail is an expense management app for individuals, intended for iPhone and iPad, with local-only AI. Detailed scope and supported device and OS versions remain open.
 
 The user wants lightweight project management across chats without AI-DLC. Use the [decision log](decisions.md) and [open questions](open-questions.md) for current context. Record meaningful changes there as work progresses.

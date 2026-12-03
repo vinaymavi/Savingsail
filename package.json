@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "index.ts",
   "dependencies": {
+    "@expo/ui": "~58.1.0",
     "expo": "~58.1.0",
     "expo-asset": "~58.0.21",
     "expo-dev-client": "~58.0.22",

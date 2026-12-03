@@ -4,7 +4,7 @@
 
 - Where are the complete original req v1 and approved revisions? Reconcile them with the candidate register when available.
 - What belongs in the first release, and what acceptance criteria and supported device and OS versions apply?
-- What are the rules for editing and deleting saved expenses and managing tags?
+- What are the rules for editing and deleting saved expenses and managing tags? Which colors should be available, and which single fallback icon and color should existing tags without appearance data receive?
 - What currency options, region and location mappings, and location permission timing should be used?
 - Which Figma screens, interactions and states are approved and ready for implementation?
 - If dedicated speech capture is revisited, what privacy, language and fallback behaviors should apply? The privacy characteristics of device-provided dictation remain to be assessed separately.
