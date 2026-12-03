@@ -4,11 +4,8 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   Animated,
-  KeyboardAvoidingView,
   Keyboard,
-  Modal,
   PanResponder,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -18,6 +15,7 @@ import {
 } from 'react-native';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { readTags, saveExpenses, Tag, validateExpense } from './database';
+import BottomSheet from './BottomSheet';
 
 type Draft = {
   amount: string;
@@ -347,17 +345,19 @@ export default function ExpenseEntry({
     }
   }
   return (
-    <Modal visible transparent animationType="slide" onRequestClose={cancel}>
-      <KeyboardAvoidingView
-        style={styles.backdrop}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      >
+    <BottomSheet visible onClose={cancel} closeLabel="Close expense entry" keyboardAware customSurface>
         <View
           style={styles.sheetArea}
           onLayout={(event) =>
             setAvailableHeight(event.nativeEvent.layout.height)
           }
         >
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            accessibilityRole="button"
+            accessibilityLabel="Close expense entry"
+            onPress={cancel}
+          />
           <Animated.View
             style={[
               styles.sheet,
@@ -603,16 +603,10 @@ export default function ExpenseEntry({
             )}
           </Animated.View>
         </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    </BottomSheet>
   );
 }
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.4)',
-  },
   sheetArea: { flex: 1, justifyContent: 'flex-end' },
   sheet: {
     maxHeight: '85%',

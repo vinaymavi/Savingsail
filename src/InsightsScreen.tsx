@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { readExpenses, type Expense } from './database';
 import { amountInMinorUnits, summarizeExpenses, type TagTotal } from './insights';
 import { tagAppearance } from './expenseIcons';
+import BottomSheet from './BottomSheet';
 
 const periods = [1, 2, 3, 6, 12];
 
@@ -45,6 +46,7 @@ export default function InsightsScreen({ database, revision }: {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showAll, setShowAll] = useState(false);
+  const [tagSheetExpanded, setTagSheetExpanded] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -137,8 +139,7 @@ export default function InsightsScreen({ database, revision }: {
           )}
         </ScrollView>
       )}
-      <Modal transparent visible={picker} animationType="slide" onRequestClose={() => setPicker(false)}>
-        <View style={styles.overlay}><View style={styles.sheet}>
+      <BottomSheet visible={picker} onClose={() => setPicker(false)} closeLabel="Close month selection">
           <View style={styles.sheetHeader}>
             <Pressable onPress={() => setPicker(false)}><Text style={styles.link}>Cancel</Text></Pressable>
             <Text style={styles.heading}>Select months</Text>
@@ -158,18 +159,14 @@ export default function InsightsScreen({ database, revision }: {
             </Pressable>
           ))}
           <Pressable style={styles.apply} onPress={() => { setMonths(pendingMonths); setPicker(false); }}><Text style={styles.applyText}>Apply</Text></Pressable>
-        </View></View>
-      </Modal>
-      <Modal transparent visible={showAll} animationType="slide" onRequestClose={() => setShowAll(false)}>
-        <View style={styles.overlay}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            accessibilityRole="button"
-            accessibilityLabel="Close spending by tag"
-            onPress={() => setShowAll(false)}
-          />
-          <View style={styles.spendingSheet}>
-            <View style={styles.sheetHandle} />
+      </BottomSheet>
+      <BottomSheet
+        visible={showAll}
+        onClose={() => setShowAll(false)}
+        closeLabel="Close spending by tag"
+        style={styles.spendingSheet}
+        onExpandedChange={setTagSheetExpanded}
+      >
             <View style={styles.sheetHeader}>
               <Text accessibilityRole="header" style={styles.heading}>Spending by tag</Text>
               <Pressable accessibilityRole="button" onPress={() => setShowAll(false)}>
@@ -178,7 +175,7 @@ export default function InsightsScreen({ database, revision }: {
             </View>
             <Text style={styles.label}>{periodLabel}</Text>
             <ScrollView
-              style={styles.tagSheetScroll}
+              style={[styles.tagSheetScroll, !tagSheetExpanded && styles.tagSheetCollapsed]}
               contentContainerStyle={styles.tagSheetCard}
               showsVerticalScrollIndicator={false}
             >
@@ -186,9 +183,7 @@ export default function InsightsScreen({ database, revision }: {
                 <SpendingTagRow key={tag.id ?? '__untagged__'} tag={tag} total={summary.total} />
               ))}
             </ScrollView>
-          </View>
-        </View>
-      </Modal>
+      </BottomSheet>
     </View>
   );
 }
@@ -216,8 +211,6 @@ const styles = StyleSheet.create({
   heading: { color: '#22205c', fontSize: 18, fontWeight: '600' },
   tag: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, paddingVertical: 5 },
   name: { color: '#22205c', fontSize: 15, flexShrink: 1 },
-  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
-  sheet: { backgroundColor: '#fff', padding: 24, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
   sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
   headerSpacer: { width: 48 },
   option: { padding: 14, backgroundColor: '#edf0f8', borderRadius: 10, marginBottom: 8 },
@@ -225,23 +218,10 @@ const styles = StyleSheet.create({
   selectedOptionText: { color: '#4d3aaa', fontWeight: '600' },
   apply: { backgroundColor: '#6654e8', borderRadius: 10, padding: 14, alignItems: 'center', marginTop: 4 },
   applyText: { color: '#fff', fontWeight: '600' },
-  tagSheetScroll: { maxHeight: 420, marginTop: 16 },
+  tagSheetScroll: { flexShrink: 1, marginTop: 16 },
+  tagSheetCollapsed: { maxHeight: 420 },
   spendingSheet: {
     backgroundColor: '#f6f7fc',
-    maxHeight: '85%',
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 32,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-  },
-  sheetHandle: {
-    alignSelf: 'center',
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#e0dfeb',
-    marginBottom: 16,
   },
   tagSheetCard: {
     backgroundColor: '#fff',

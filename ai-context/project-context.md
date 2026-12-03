@@ -16,6 +16,10 @@ The Expenses header, month selector and list now share one scroll view. The mont
 
 The user marked the recent expense-screen updates, including the tag overflow sheet and sticky summary, complete. Visual device verification noted above remains outstanding.
 
+The user approved a shared bottom-sheet component with outside-tap and downward-swipe dismissal, including discarding unsaved expense entry on close. Existing sheets now use the shared shell; expense entry retains its expandable gesture and saving guard. Interactive verification of the migrated sheets is pending.
+
+The user requested that the other sheets expand like expense entry. The shared handle now supports dragging up to expand, dragging down to collapse or dismiss, and tapping to toggle. The expansion size is 90% of the window. TypeScript and iOS bundling passed; gesture and layout verification on devices remains pending.
+
 The user requested Insights feature grooming. A proposed [Insights draft](insights-draft.md) captures the candidate scope and open calculation decisions; its scope and design are not yet approved.
 
 The user said to proceed with Insights. A first implementation adds local totals, 1/2/3/6/12-month periods, trend and previous-period comparison, tag totals and matching expenses. It assumes an Untagged group and current-month-anchored periods. The Penpot budget and AI sections, exact visual match, full filtered Expenses interaction and device verification remain outstanding. TypeScript, iOS bundling and a calculation check passed.

@@ -4,7 +4,6 @@ import {
   ActivityIndicator,
   Alert,
   Animated,
-  Modal,
   Platform,
   Pressable,
   SafeAreaView,
@@ -29,6 +28,7 @@ import {
 import ExpenseEntry from './src/ExpenseEntry';
 import MoreSheet from './src/MoreSheet';
 import InsightsScreen from './src/InsightsScreen';
+import BottomSheet from './src/BottomSheet';
 import { tagAppearance } from './src/expenseIcons';
 
 const artwork = {
@@ -151,20 +151,12 @@ function ExpenseList({ expenses }: { expenses: Expense[] }) {
           ))}
         </View>
       ))}
-      <Modal
-        transparent
+      <BottomSheet
         visible={selectedExpense !== null}
-        animationType="slide"
-        onRequestClose={() => setSelectedExpense(null)}
+        onClose={() => setSelectedExpense(null)}
+        closeLabel="Close expense tags"
       >
-        <View style={styles.overlay}>
-          <Pressable
-            style={styles.scrim}
-            accessibilityLabel="Close expense tags"
-            onPress={() => setSelectedExpense(null)}
-          />
           <View style={styles.tagSheet}>
-            <View style={styles.handle} />
             <View style={styles.tagSheetHeader}>
               <View style={styles.tagSheetSpacer} />
               <Text accessibilityRole="header" style={styles.tagSheetTitle}>Expense tags</Text>
@@ -205,8 +197,7 @@ function ExpenseList({ expenses }: { expenses: Expense[] }) {
               })}
             </ScrollView>
           </View>
-        </View>
-      </Modal>
+      </BottomSheet>
     </View>
   );
 }
@@ -482,20 +473,12 @@ export default function App() {
             }}
           />
         )}
-        <Modal
-          transparent
+        <BottomSheet
           visible={picker}
-          animationType="slide"
-          onRequestClose={() => setPicker(false)}
+          onClose={() => setPicker(false)}
+          closeLabel="Close month picker"
         >
-          <View style={styles.overlay}>
-            <Pressable
-              style={styles.scrim}
-              accessibilityLabel="Close month picker"
-              onPress={() => setPicker(false)}
-            />
             <View style={styles.sheet}>
-              <View style={styles.handle} />
               <Text style={styles.sheetTitle}>Select month</Text>
               <View style={styles.yearRow}>
                 <Pressable
@@ -540,8 +523,7 @@ export default function App() {
                 ))}
               </View>
             </View>
-          </View>
-        </Modal>
+        </BottomSheet>
       </View>
     </SafeAreaView>
   );
@@ -685,15 +667,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   overflowText: { color: '#4d3aaa', fontSize: 11, fontWeight: '600' },
-  tagSheet: {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    maxHeight: '75%',
-    paddingHorizontal: 20,
-    paddingTop: 12,
-    paddingBottom: 32,
-  },
+  tagSheet: { maxHeight: '90%' },
   tagSheetHeader: {
     minHeight: 44,
     flexDirection: 'row',
@@ -782,30 +756,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  overlay: { flex: 1, justifyContent: 'flex-end' },
-  scrim: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: 'rgba(0,0,0,0.42)',
-  },
-  sheet: {
-    backgroundColor: 'white',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: 30,
-    paddingTop: 12,
-    paddingBottom: 30,
-  },
-  handle: {
-    width: 36,
-    height: 4,
-    backgroundColor: '#e0dfeb',
-    borderRadius: 2,
-    alignSelf: 'center',
-  },
+  sheet: { paddingHorizontal: 10 },
   sheetTitle: {
     textAlign: 'center',
     fontSize: 20,

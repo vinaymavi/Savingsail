@@ -13,6 +13,7 @@ These decisions were recorded in the recovered readiness package; reconcile them
 - Loading a developer test-data scenario replaces the existing test data.
 - Insights tag totals include the full expense amount for each associated tag. An expense with multiple tags contributes its full amount to each tag's total.
 - Tags on the Insights dashboard and Spending by tag sheet are not interactive.
+- Bottom sheets close on an outside tap or a downward swipe. Closing expense entry discards unsaved input; entry cannot close while saving.
 - Each tag has a user-selectable icon and color. The tag-management interface, available choices and defaults remain to be defined.
 - The initial tag icon choices include document with text, receipt, tag, credit card and wallet. Each tag has one associated color used consistently where it is displayed.
 - For a tag without a defined icon, choose a consistent icon from those five and associate a fixed color with the tag.

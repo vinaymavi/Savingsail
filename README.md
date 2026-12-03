@@ -19,6 +19,10 @@ For a physical device, connect and unlock it, trust the Mac if prompted, enable 
 
 The development client is included because Expo Go cannot load arbitrary custom Swift modules. The current test screen uses an Expo Swift module for Apple's on-device language model and English (India) on-device speech recognition. It saves no expenses and is not an approved implementation. Start the local development server with `npm start`, then open its development build on the phone. Microphone and speech permissions are requested when recording starts. Aurora and SQLite feasibility checks remain future work.
 
+## Bottom sheets
+
+Use `src/BottomSheet.tsx` for new bottom sheets. Pass visibility, a close handler and an accessible close label. Put feature-specific actions and content inside the sheet. Enable `keyboardAware` for text entry. The `customSurface` option is reserved for flows such as expense entry that provide their own expandable surface and drag handling.
+
 ## Project records
 
 See [project context](ai-context/project-context.md), [decisions](ai-context/decisions.md), and [open questions](ai-context/open-questions.md). The original requirements and final stack remain open.

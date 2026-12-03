@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { replaceDeveloperTestData } from './database';
 import { testScenarios, type TestScenario } from './fixtures';
+import BottomSheet from './BottomSheet';
 
 type Props = {
   visible: boolean;
@@ -57,10 +58,7 @@ export default function MoreSheet({
   }
 
   return (
-    <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}>
-      <View style={styles.overlay}>
-        <Pressable style={styles.scrim} accessibilityLabel="Close More" onPress={onClose} />
-        <View style={styles.sheet}>
+    <BottomSheet visible={visible} onClose={onClose} closeLabel="Close More">
           <View style={styles.header}>
             <Text accessibilityRole="header" style={styles.title}>More</Text>
             <Pressable accessibilityRole="button" onPress={onClose}>
@@ -106,31 +104,11 @@ export default function MoreSheet({
               {message ? <Text accessibilityRole="alert" style={styles.detail}>{message}</Text> : null}
             </ScrollView>
           )}
-        </View>
-      </View>
-    </Modal>
+    </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, justifyContent: 'flex-end' },
-  scrim: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: 'rgba(0,0,0,0.42)',
-  },
-  sheet: {
-    backgroundColor: '#fff',
-    maxHeight: '85%',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: 24,
-    paddingTop: 20,
-    paddingBottom: 36,
-  },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { fontSize: 22, fontWeight: '700', color: '#22205c' },
   section: { gap: 8, marginTop: 24 },
