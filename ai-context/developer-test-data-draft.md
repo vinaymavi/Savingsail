@@ -1,6 +1,6 @@
 # Feature 3 — Developer test data
 
-Status: Proposal for future implementation. The user liked the idea and asked to save it for later. Implementation has not been authorized in this conversation.
+Status: A first implementation provides a More sheet and development-only controls for switching to an isolated test database, loading scenarios and clearing it. Scenario loads replace all test database content after confirmation. TypeScript and iOS bundling passed. A local SQLite harness verified repeat loading, tag associations, rollback after a missing tag and clearing. Interactive simulator and physical-device verification remain pending.
 
 ## Goal
 
@@ -27,4 +27,4 @@ Make it easy to exercise empty and populated Savingsail screens with repeatable 
 
 Feature 1 supplies the Expenses screen and month-based reads. Feature 2 supplies expense and tag persistence.
 
-Should loading a scenario replace the previous test scenario or add to the existing test data? Replacing it is recommended for predictable results; the user has not yet selected an option. Exact fixture values, the developer-screen design, database isolation details and implementation timing remain open.
+Scenario replacement is the implementation assumption for repeatable data. The user's preference between replacement and addition remains open. The More sheet is a provisional design pending the user's design.

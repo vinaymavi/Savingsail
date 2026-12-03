@@ -49,6 +49,15 @@ export async function openDatabase() {
   return SQLite.openDatabaseAsync('savingsail.db');
 }
 
+export async function openDeveloperTestDatabase() {
+  if (!__DEV__) {
+    throw new Error('Developer test data is only available in development.');
+  }
+  const database = await SQLite.openDatabaseAsync('savingsail-test-data.db');
+  await initializeDatabase(database);
+  return database;
+}
+
 export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
   await db.execAsync(`CREATE TABLE IF NOT EXISTS expenses (
     id INTEGER PRIMARY KEY NOT NULL,
@@ -141,6 +150,44 @@ export async function saveExpenses(
           tagId,
         );
         if (!tag) throw new Error('A selected tag no longer exists.');
+        await transaction.runAsync(
+          'INSERT INTO expense_tags (expense_id, tag_id) VALUES (?, ?)',
+          result.lastInsertRowId,
+          tagId,
+        );
+      }
+    }
+  });
+}
+
+export async function replaceDeveloperTestData(
+  db: SQLite.SQLiteDatabase,
+  tags: Tag[],
+  expenses: ExpenseInput[],
+) {
+  if (!__DEV__ || !db.databasePath.endsWith('/savingsail-test-data.db')) {
+    throw new Error('Test data can only be changed in the developer test database.');
+  }
+
+  for (const expense of expenses) {
+    const error = validateExpense(expense);
+    if (error) throw new Error(error);
+  }
+
+  await db.withExclusiveTransactionAsync(async (transaction) => {
+    await transaction.execAsync('DELETE FROM expense_tags; DELETE FROM expenses; DELETE FROM tags;');
+    for (const tag of tags) {
+      await transaction.runAsync('INSERT INTO tags (id, name) VALUES (?, ?)', tag.id, tag.name);
+    }
+    for (const expense of expenses) {
+      const result = await transaction.runAsync(
+        'INSERT INTO expenses (amount, date, description) VALUES (CAST(? AS INTEGER), ?, ?)',
+        amountToPaise(expense.amount).toString(),
+        expense.date,
+        expense.description,
+      );
+      for (const tagId of new Set(expense.tagIds ?? [])) {
+        if (!tags.some((tag) => tag.id === tagId)) throw new Error('A fixture tag is missing.');
         await transaction.runAsync(
           'INSERT INTO expense_tags (expense_id, tag_id) VALUES (?, ?)',
           result.lastInsertRowId,

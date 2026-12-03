@@ -1,6 +1,6 @@
 # Savingsail project context
 
-Feature 3, [developer test data](developer-test-data-draft.md), is a proposed future feature. The user asked to preserve the proposal for later; loading scenarios by replacement or addition remains an open decision.
+Feature 3, [developer test data](developer-test-data-draft.md), is in progress at the user's request. The More sheet provides development-only controls and an isolated test database. The implementation assumes scenario replacement with confirmation, pending the user's decision on replacement versus addition. Interactive and database failure-path verification remain pending.
 
 Savingsail is an expense management app for individuals, intended for iPhone and iPad, with local-only AI. Detailed scope and supported device and OS versions remain open.
 

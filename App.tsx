@@ -21,9 +21,11 @@ import {
   Expense,
   initializeDatabase,
   openDatabase,
+  openDeveloperTestDatabase,
   readExpenses,
 } from './src/database';
 import ExpenseEntry from './src/ExpenseEntry';
+import MoreSheet from './src/MoreSheet';
 
 const artwork = {
   more: require('./assets/figma/more.svg'),
@@ -103,6 +105,8 @@ export default function App() {
   );
   const [year, setYear] = useState(month.getFullYear());
   const [picker, setPicker] = useState(false);
+  const [moreVisible, setMoreVisible] = useState(false);
+  const [isTestDatabase, setIsTestDatabase] = useState(false);
   const [entry, setEntry] = useState(false);
   const [revision, setRevision] = useState(0);
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -119,6 +123,19 @@ export default function App() {
     !hasAny &&
     month.getFullYear() === now.getFullYear() &&
     month.getMonth() === now.getMonth();
+
+  async function selectDatabase(useTestDatabase: boolean) {
+    const nextDatabase = useTestDatabase
+      ? await openDeveloperTestDatabase()
+      : await openDatabase();
+    if (!useTestDatabase) await initializeDatabase(nextDatabase);
+    setExpenses([]);
+    setHasAny(false);
+    setLoading(true);
+    setDb(nextDatabase);
+    setIsTestDatabase(useTestDatabase);
+    setRevision((value) => value + 1);
+  }
 
   useEffect(() => {
     let active = true;
@@ -291,11 +308,19 @@ export default function App() {
             style={styles.navRight}
             accessibilityRole="button"
             accessibilityLabel="More"
-            onPress={() => Alert.alert('More', 'Coming in a future feature.')}
+            onPress={() => setMoreVisible(true)}
           >
             <Icon asset={artwork.more} size={24} />
           </Pressable>
         </View>
+        <MoreSheet
+          visible={moreVisible}
+          database={db}
+          isTestDatabase={isTestDatabase}
+          onClose={() => setMoreVisible(false)}
+          onSelectDatabase={selectDatabase}
+          onDataChanged={() => setRevision((value) => value + 1)}
+        />
         {entry && db && (
           <ExpenseEntry
             db={db}
