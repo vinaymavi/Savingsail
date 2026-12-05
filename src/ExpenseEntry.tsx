@@ -127,12 +127,30 @@ export default function ExpenseEntry({
   const selectedTags = tags.filter((tag) => draft.tagIds.includes(tag.id));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [amountTouched, setAmountTouched] = useState(false);
+  const [validationAttempted, setValidationAttempted] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [availableHeight, setAvailableHeight] = useState(0);
   const [contentHeight, setContentHeight] = useState(0);
-  const [inputHeight, setInputHeight] = useState(48);
   const [footerHeight, setFooterHeight] = useState(0);
   const [calendarMonth, setCalendarMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const amountValidationError = validateExpense({
+    ...draft,
+    date: '2000-01-01',
+    description: draft.description || null,
+  });
+  const dateValidationError = validateExpense({
+    ...draft,
+    amount: '1',
+    description: draft.description || null,
+  });
+  const showAmountError =
+    (amountTouched || validationAttempted || (manual && draft.amount.length > 0)) &&
+    amountValidationError !== null;
+  const showDateError =
+    (manual || validationAttempted) && dateValidationError !== null;
+  const saveDisabled =
+    busy || (manual && (amountValidationError !== null || dateValidationError !== null));
   const amounts = drafts.map((item) => amountInPaise(item.amount));
   const total = amounts.every((amount) => amount !== null)
     ? amounts.reduce<bigint>((sum, amount) => sum + (amount ?? BigInt(0)), BigInt(0))
@@ -252,6 +270,12 @@ export default function ExpenseEntry({
     }
   };
 
+  function cancelEdit() {
+    Keyboard.dismiss();
+    setError('');
+    setPage('review');
+  }
+
   async function extract() {
     if (!input.trim() || busy) return;
     setBusy(true);
@@ -277,7 +301,7 @@ export default function ExpenseEntry({
                   'AI extraction took too long. Please try again or enter the expense manually.',
                 ),
               ),
-            30000,
+            10000,
           );
         }),
       ]);
@@ -309,6 +333,8 @@ export default function ExpenseEntry({
     setEditing(index);
     setDraft(index === null ? blankDraft() : { ...drafts[index] });
     setManual(isManual);
+    setAmountTouched(false);
+    setValidationAttempted(false);
     setError('');
     setPage('edit');
   }
@@ -350,7 +376,7 @@ export default function ExpenseEntry({
       description: draft.description || null,
     });
     if (message) {
-      setError(message);
+      setValidationAttempted(true);
       return;
     }
     if (manual) {
@@ -432,11 +458,11 @@ export default function ExpenseEntry({
               </Pressable>
             </View>
             <View style={styles.header}>
-              <Pressable onPress={page === 'dateOptions' || page === 'calendar' ? () => setPage('edit') : cancel} disabled={saving.current}>
+              <Pressable onPress={page === 'dateOptions' || page === 'calendar' ? () => setPage('edit') : page === 'edit' && !manual ? cancelEdit : cancel} disabled={saving.current}>
                 <Text style={styles.link}>Cancel</Text>
               </Pressable>
               <Text style={styles.title}>
-                {page === 'review' ? 'Review expenses' : page === 'dateOptions' ? 'Expense date' : page === 'calendar' ? 'Choose date' : 'Add expense'}
+                {page === 'review' ? 'Review expenses' : page === 'dateOptions' ? 'Expense date' : page === 'calendar' ? 'Choose date' : page === 'edit' && editing !== null ? 'Edit expense' : 'Add expense'}
               </Text>
               <View style={{ width: 45 }} />
             </View>
@@ -449,19 +475,23 @@ export default function ExpenseEntry({
               {page === 'capture' && (
                 <>
                   <View>
+                    <Text
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                      style={[styles.field, styles.description, styles.descriptionMeasurement]}
+                    >
+                      {input ? `${input}\n` : ' '}
+                    </Text>
                     <TextInput
                       accessibilityLabel="Describe an expense"
                       multiline
-                      scrollEnabled
+                      scrollEnabled={false}
                       value={input}
                       onChangeText={setInput}
-                      onContentSizeChange={(event) => {
-                        setInputHeight(Math.max(48, Math.ceil(event.nativeEvent.contentSize.height)));
-                      }}
                       style={[
                         styles.field,
                         styles.description,
-                        { height: inputHeight },
+                        StyleSheet.absoluteFill,
                       ]}
                     />
                     {!input && (
@@ -475,9 +505,16 @@ export default function ExpenseEntry({
                   <Pressable
                     style={styles.primary}
                     disabled={busy || !input.trim()}
+                    accessibilityRole="button"
+                    accessibilityLabel="Review"
+                    accessibilityState={{ disabled: busy || !input.trim(), busy }}
                     onPress={extract}
                   >
-                    <Text style={styles.primaryText}>Review</Text>
+                    {busy ? (
+                      <ActivityIndicator color="#ffffff" />
+                    ) : (
+                      <Text style={styles.primaryText}>Review</Text>
+                    )}
                   </Pressable>
                   <Pressable
                     style={styles.secondary}
@@ -541,13 +578,29 @@ export default function ExpenseEntry({
                     keyboardType="decimal-pad"
                     value={draft.amount}
                     onChangeText={(amount) => setDraft({ ...draft, amount })}
+                    onBlur={() => setAmountTouched(true)}
                     placeholder="Enter amount"
-                    style={styles.field}
+                    style={[styles.field, showAmountError && styles.fieldInvalid]}
                   />
+                  {showAmountError && (
+                    <Text accessibilityRole="alert" style={styles.error}>
+                      {amountValidationError}
+                    </Text>
+                  )}
                   <Text style={styles.label}>Date</Text>
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Date, ${relativeDate(draft.date)}`} onPress={openDateOptions} style={styles.field}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Date, ${relativeDate(draft.date)}`}
+                    onPress={openDateOptions}
+                    style={[styles.field, showDateError && styles.fieldInvalid]}
+                  >
                     <Text style={styles.dateValue}>{relativeDate(draft.date)}</Text>
                   </Pressable>
+                  {showDateError && (
+                    <Text accessibilityRole="alert" style={styles.error}>
+                      {dateValidationError}
+                    </Text>
+                  )}
                   <Text style={styles.label}>Description · Optional</Text>
                   <TextInput
                     accessibilityLabel="Description"
@@ -579,8 +632,14 @@ export default function ExpenseEntry({
                       </View>
                     )}
                   </Pressable>
-                  <Pressable style={styles.primary} disabled={busy} onPress={confirmDraft}>
-                    <Text style={styles.primaryText}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: saveDisabled }}
+                    style={[styles.primary, saveDisabled && styles.primaryDisabled]}
+                    disabled={saveDisabled}
+                    onPress={confirmDraft}
+                  >
+                    <Text style={[styles.primaryText, saveDisabled && styles.primaryDisabledText]}>
                       {manual ? 'Save expense' : 'Done'}
                     </Text>
                   </Pressable>
@@ -615,13 +674,11 @@ export default function ExpenseEntry({
                   <Pressable style={styles.secondary} onPress={() => setPage('edit')}><Text style={styles.link}>Cancel</Text></Pressable>
                 </>
               )}
-              {busy && (
+              {busy && saving.current && (
                 <View>
                   <ActivityIndicator />
                   <Text style={styles.hint}>
-                    {saving.current
-                      ? 'Saving expenses…'
-                      : 'Preparing expense drafts…'}
+                    Saving expenses…
                   </Text>
                 </View>
               )}
@@ -774,6 +831,7 @@ const styles = StyleSheet.create({
     color: '#22205c',
     fontSize: 16,
   },
+  fieldInvalid: { borderColor: '#b00020', backgroundColor: '#fff1f2' },
   placeholder: { position: 'absolute', left: 15, right: 15, top: 15 },
   placeholderText: { color: '#66667a', fontSize: 16 },
   description: {
@@ -782,6 +840,7 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
     borderColor: '#6654e8',
   },
+  descriptionMeasurement: { opacity: 0 },
   label: { color: '#22205c', fontWeight: '600', marginVertical: 10 },
   hint: { color: '#66667a', marginVertical: 8 },
   primary: {
@@ -792,6 +851,8 @@ const styles = StyleSheet.create({
     marginTop: 18,
   },
   primaryText: { color: 'white', fontWeight: '600' },
+  primaryDisabled: { backgroundColor: '#e9e7ff' },
+  primaryDisabledText: { color: '#66667a' },
   secondary: {
     padding: 14,
     alignItems: 'center',

@@ -3,6 +3,8 @@ import type { Expense } from '../database';
 export type TagTotal = {
   id: string | null;
   name: string;
+  icon?: string | null;
+  color?: string | null;
   amount: bigint;
 };
 
@@ -22,12 +24,14 @@ export function summarizeExpenses(expenses: Expense[]) {
     total += amount;
     const associatedTags = expense.tags.length
       ? expense.tags
-      : [{ id: null, name: 'Untagged' }];
+      : [{ id: null, name: 'Untagged', icon: null, color: null }];
     for (const tag of associatedTags) {
       const previous = tags.get(tag.id);
       tags.set(tag.id, {
         id: tag.id,
         name: tag.name,
+        icon: tag.icon,
+        color: tag.color,
         amount: (previous?.amount ?? 0n) + amount,
       });
     }

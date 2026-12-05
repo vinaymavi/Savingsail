@@ -1,10 +1,18 @@
 # Savingsail project context
 
+Cancel while editing or adding a draft from review returns to review without applying that draft's changes; the edit screen is titled Edit expense for an existing draft. Interactive verification remains pending.
+
+The [default tags feature](default-tags-feature.md) adds ten user-selected starting tags and stores icon and color; migration and device verification are pending.
+
+The AI expense description field grows to fit multiline input without internal scrolling; the surrounding sheet scrolls when needed. Interactive simulator and device verification remain pending.
+
 The user requested a feature for an [automated testing foundation](automated-testing-feature.md), with automation-first, release-wide coverage and local Mac execution initially. The feature is planned; implementation has not started.
 
 Review findings awaiting verification and fixes: the tag sheet's collapsed height may remain based on the old window size after rotation or resizing, and VoiceOver may reach the underlying Close expense entry backdrop while tag selection is open. These findings are based on code review and have not been verified on a device.
 
 The user requested removal of the Back button from the expense form and supplied designs for its empty tag field and tag selection. The form now shows None when no tags are selected and opens a selection view where Done applies choices and Cancel returns to the form without applying changes. Tag creation remains deferred. Interactive and visual verification are pending.
+
+The manual expense form disables Save until the amount and date pass the existing validation, and displays field validation directly beneath the relevant field with a red-toned error state. The button also stays disabled during saving. Simulator and device interaction verification remain pending.
 
 The user requested that tag selection show Done with the current selection count in the header, and show search when more than eight tags exist. The selector filters tag names without clearing selections; device verification remains pending.
 

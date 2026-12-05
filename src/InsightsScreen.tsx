@@ -17,7 +17,7 @@ function formatAmount(amount: bigint) {
 }
 
 function SpendingTagRow({ tag, total }: { tag: TagTotal; total: bigint }) {
-  const appearance = tagAppearance(tag.id === null ? undefined : { id: tag.id, name: tag.name });
+  const appearance = tagAppearance(tag.id === null ? undefined : { id: tag.id, name: tag.name, icon: tag.icon, color: tag.color });
   const width = total === 0n ? 0 : Number(tag.amount * 100n / total);
 
   return (

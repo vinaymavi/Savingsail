@@ -1,4 +1,5 @@
 import type { Tag } from './database';
+import { defaultTags } from './defaultTags';
 
 const appearances = [
   { icon: 'doc.text', color: '#4d3aaa', background: '#e9e7ff' },
@@ -10,6 +11,11 @@ const appearances = [
 
 export function tagAppearance(tag?: Tag) {
   if (!tag) return appearances[0];
+
+  const matchingDefault = defaultTags.find((item) => item.icon === tag.icon && item.color.toLowerCase() === tag.color?.toLowerCase());
+  if (matchingDefault) {
+    return { icon: matchingDefault.icon, color: matchingDefault.color, background: `${matchingDefault.color}20` };
+  }
 
   let hash = 0;
   for (const character of tag.id) {

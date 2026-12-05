@@ -1,4 +1,5 @@
 import * as SQLite from 'expo-sqlite';
+import { defaultTags } from './defaultTags';
 
 export type Expense = {
   id: number;
@@ -8,7 +9,7 @@ export type Expense = {
   tags: Tag[];
 };
 export type ExpenseInput = Omit<Expense, 'id' | 'tags'> & { tagIds?: string[] };
-export type Tag = { id: string; name: string };
+export type Tag = { id: string; name: string; icon?: string | null; color?: string | null };
 
 const maxAmountInPaise = BigInt('9223372036854775807');
 
@@ -82,10 +83,37 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
   }
 
   await db.execAsync('CREATE INDEX IF NOT EXISTS expenses_date_idx ON expenses(date)');
+
+  await db.withExclusiveTransactionAsync(async (transaction) => {
+    const tagColumns = await transaction.getAllAsync<{ name: string }>('PRAGMA table_info(tags)');
+    if (!tagColumns.some((column) => column.name === 'icon')) {
+      await transaction.execAsync('ALTER TABLE tags ADD COLUMN icon TEXT');
+    }
+    if (!tagColumns.some((column) => column.name === 'color')) {
+      await transaction.execAsync('ALTER TABLE tags ADD COLUMN color TEXT');
+    }
+    await transaction.execAsync('CREATE TABLE IF NOT EXISTS app_migrations (name TEXT PRIMARY KEY NOT NULL)');
+    const seeded = await transaction.getFirstAsync<{ name: string }>(
+      'SELECT name FROM app_migrations WHERE name = ?', 'default-tags-v1',
+    );
+    if (!seeded) {
+      for (const tag of defaultTags) {
+        const existing = await transaction.getFirstAsync<{ id: string }>(
+          'SELECT id FROM tags WHERE name = ? COLLATE NOCASE', tag.name,
+        );
+        if (existing) {
+          await transaction.runAsync('UPDATE tags SET icon = COALESCE(icon, ?), color = COALESCE(color, ?) WHERE id = ?', tag.icon, tag.color, existing.id);
+        } else {
+          await transaction.runAsync('INSERT OR IGNORE INTO tags (id, name, icon, color) VALUES (?, ?, ?, ?)', tag.id, tag.name, tag.icon, tag.color);
+        }
+      }
+      await transaction.runAsync('INSERT INTO app_migrations (name) VALUES (?)', 'default-tags-v1');
+    }
+  });
 }
 
 export async function readTags(db: SQLite.SQLiteDatabase): Promise<Tag[]> {
-  return db.getAllAsync<Tag>('SELECT id, name FROM tags ORDER BY name');
+  return db.getAllAsync<Tag>('SELECT id, name, icon, color FROM tags ORDER BY name');
 }
 
 export async function readExpenses(db: SQLite.SQLiteDatabase, month: string) {
@@ -96,8 +124,10 @@ export async function readExpenses(db: SQLite.SQLiteDatabase, month: string) {
     description: string | null;
     tagId: string | null;
     tagName: string | null;
+    tagIcon: string | null;
+    tagColor: string | null;
   }>(
-    `SELECT e.id, CAST(e.amount AS TEXT) AS amount, e.date, e.description, t.id AS tagId, t.name AS tagName
+    `SELECT e.id, CAST(e.amount AS TEXT) AS amount, e.date, e.description, t.id AS tagId, t.name AS tagName, t.icon AS tagIcon, t.color AS tagColor
      FROM expenses e
      LEFT JOIN expense_tags et ON et.expense_id = e.id
      LEFT JOIN tags t ON t.id = et.tag_id
@@ -121,7 +151,7 @@ export async function readExpenses(db: SQLite.SQLiteDatabase, month: string) {
       expenses.push(expense);
     }
     if (row.tagId !== null && row.tagName !== null)
-      expense.tags.push({ id: row.tagId, name: row.tagName });
+      expense.tags.push({ id: row.tagId, name: row.tagName, icon: row.tagIcon, color: row.tagColor });
   }
   const total = await db.getFirstAsync<{ count: number }>(
     'SELECT COUNT(*) AS count FROM expenses',
@@ -179,7 +209,7 @@ export async function replaceDeveloperTestData(
   await db.withExclusiveTransactionAsync(async (transaction) => {
     await transaction.execAsync('DELETE FROM expense_tags; DELETE FROM expenses; DELETE FROM tags;');
     for (const tag of tags) {
-      await transaction.runAsync('INSERT INTO tags (id, name) VALUES (?, ?)', tag.id, tag.name);
+      await transaction.runAsync('INSERT INTO tags (id, name, icon, color) VALUES (?, ?, ?, ?)', tag.id, tag.name, tag.icon ?? null, tag.color ?? null);
     }
     for (const expense of expenses) {
       const result = await transaction.runAsync(
