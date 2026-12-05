@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { replaceDeveloperTestData } from './database';
 import { testScenarios, type TestScenario } from './fixtures';
-import BottomSheet from './BottomSheet';
+import BottomSheet from './components/BottomSheet';
 
 type Props = {
   visible: boolean;
@@ -24,6 +24,10 @@ export default function MoreSheet({
 }: Props) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const scenarios = useMemo(
+    () => visible && isTestDatabase ? testScenarios() : [],
+    [visible, isTestDatabase],
+  );
 
   async function run(action: () => Promise<void>, success: string) {
     if (busy) return;
@@ -84,7 +88,7 @@ export default function MoreSheet({
                   {isTestDatabase ? 'Switch to app database' : 'Switch to test database'}
                 </Text>
               </Pressable>
-              {isTestDatabase && testScenarios().map((scenario) => (
+              {isTestDatabase && scenarios.map((scenario) => (
                 <Pressable
                   key={scenario.name}
                   accessibilityRole="button"

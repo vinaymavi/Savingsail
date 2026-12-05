@@ -3,7 +3,6 @@ import {
   AccessibilityInfo,
   ActivityIndicator,
   FlatList,
-  Alert,
   Animated,
   Platform,
   Pressable,
@@ -30,7 +29,7 @@ import {
 import ExpenseEntry from './src/ExpenseEntry';
 import MoreSheet from './src/MoreSheet';
 import InsightsScreen from './src/InsightsScreen';
-import BottomSheet from './src/BottomSheet';
+import BottomSheet from './src/components/BottomSheet';
 import { tagAppearance } from './src/expenseIcons';
 
 const artwork = {
@@ -378,7 +377,13 @@ export default function App() {
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.container}>
-        <View style={[styles.screenArea, showInsights && styles.hiddenScreen]}>
+        <View
+          collapsable={false}
+          style={[styles.screenArea, showInsights && styles.inactiveScreen]}
+          pointerEvents={showInsights ? 'none' : 'auto'}
+          accessibilityElementsHidden={showInsights}
+          importantForAccessibility={showInsights ? 'no-hide-descendants' : 'auto'}
+        >
           <FlatList
             data={
               loading || error || firstUse
@@ -441,7 +446,13 @@ export default function App() {
         </BottomSheet>
         </View>
         {hasVisitedInsights && db && (
-          <View style={[styles.screenArea, !showInsights && styles.hiddenScreen]}>
+          <View
+            collapsable={false}
+            style={[styles.screenArea, !showInsights && styles.inactiveScreen]}
+            pointerEvents={showInsights ? 'auto' : 'none'}
+            accessibilityElementsHidden={!showInsights}
+            importantForAccessibility={showInsights ? 'auto' : 'no-hide-descendants'}
+          >
             <InsightsScreen database={db} revision={revision} />
           </View>
         )}
@@ -582,9 +593,9 @@ export default function App() {
 }
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#f6f7fc' },
-  container: { flex: 1, paddingHorizontal: 20 },
-  screenArea: { flex: 1 },
-  hiddenScreen: { display: 'none' },
+  container: { flex: 1 },
+  screenArea: { ...StyleSheet.absoluteFill, paddingHorizontal: 20 },
+  inactiveScreen: { opacity: 0 },
   header: {
     height: 44,
     flexDirection: 'row',

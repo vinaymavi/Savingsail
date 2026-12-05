@@ -23,6 +23,27 @@ export function dateInMonth(offset: number, day: number): string {
   return `${year}-${month}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
+export function yearlyScenario(name: string, expensesPerMonth: number): TestScenario {
+  const descriptions = ['Coffee', 'Groceries', 'Bus fare', 'Lunch', 'Train fare'];
+  const expenses = Array.from({ length: 12 * expensesPerMonth }, (_, index) => {
+    const monthOffset = -Math.floor(index / expensesPerMonth);
+    const entryInMonth = index % expensesPerMonth;
+    const amountInMinorUnits = 500 + ((index * 7919) % 500000);
+
+    return {
+      amount: `${Math.floor(amountInMinorUnits / 100)}.${String(amountInMinorUnits % 100).padStart(2, '0')}`,
+      date: dateInMonth(monthOffset, (entryInMonth % 28) + 1),
+      description: descriptions[index % descriptions.length],
+      tagIds: Array.from(
+        { length: 2 + (index % 4) },
+        (_, tagIndex) => fixtureTags[(index + tagIndex) % fixtureTags.length].id,
+      ),
+    };
+  });
+
+  return { name, tags: fixtureTags, expenses };
+}
+
 export function largeScenario(name: string, count: number): TestScenario {
   const today = new Date();
   const descriptions = ['Coffee', 'Groceries', 'Bus fare', 'Lunch', 'Train fare'];

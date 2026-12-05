@@ -21,7 +21,7 @@ The development client is included because Expo Go cannot load arbitrary custom 
 
 ## Bottom sheets
 
-Use `src/BottomSheet.tsx` for new bottom sheets. Pass visibility, a close handler and an accessible close label. Put feature-specific actions and content inside the sheet. Enable `keyboardAware` for text entry. The `customSurface` option is reserved for flows such as expense entry that provide their own expandable surface and drag handling.
+Use `src/components/BottomSheet.tsx` for new bottom sheets. Pass visibility, a close handler and an accessible close label. Put feature-specific actions and content inside the sheet. Enable `keyboardAware` for text entry. The `customSurface` option is reserved for flows such as expense entry that provide their own expandable surface and drag handling.
 
 ## Project records
 

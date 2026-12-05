@@ -22,6 +22,8 @@ type BottomSheetProps = {
   style?: StyleProp<ViewStyle>;
   keyboardAware?: boolean;
   customSurface?: boolean;
+  inline?: boolean;
+  initialHeightRatio?: number;
   onExpandedChange?(expanded: boolean): void;
 };
 
@@ -33,6 +35,8 @@ export default function BottomSheet({
   style,
   keyboardAware = false,
   customSurface = false,
+  inline = false,
+  initialHeightRatio,
   onExpandedChange,
 }: BottomSheetProps) {
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -142,7 +146,9 @@ export default function BottomSheet({
     <Animated.View
       onLayout={(event) => {
         if (collapsedHeightRef.current !== 0) return;
-        const height = event.nativeEvent.layout.height;
+        const height = initialHeightRatio === undefined
+          ? event.nativeEvent.layout.height
+          : Math.min(windowHeight * 0.9, windowHeight * initialHeightRatio);
         if (height <= 0) return;
         collapsedHeightRef.current = height;
         sheetHeight.setValue(height);
@@ -151,6 +157,9 @@ export default function BottomSheet({
       style={[
         styles.surface,
         style,
+        initialHeightRatio !== undefined && collapsedHeight === 0 && {
+          height: Math.min(windowHeight * 0.9, windowHeight * initialHeightRatio),
+        },
         collapsedHeight > 0 && { height: sheetHeight },
         { transform: [{ translateY: translation }] },
       ]}
@@ -170,16 +179,9 @@ export default function BottomSheet({
     </Animated.View>
   );
 
-  return (
-    <Modal
-      transparent
-      visible={visible}
-      animationType={reduceMotion ? 'none' : 'slide'}
-      onRequestClose={onClose}
-      accessibilityViewIsModal
-    >
+  const content = (
       <KeyboardAvoidingView
-        style={styles.overlay}
+        style={inline ? styles.inlineOverlay : styles.overlay}
         behavior={keyboardAware ? (Platform.OS === 'ios' ? 'padding' : 'height') : undefined}
       >
         <Pressable
@@ -190,12 +192,26 @@ export default function BottomSheet({
         />
         {surface}
       </KeyboardAvoidingView>
+  );
+
+  if (inline) return visible ? content : null;
+
+  return (
+    <Modal
+      transparent
+      visible={visible}
+      animationType={reduceMotion ? 'none' : 'slide'}
+      onRequestClose={onClose}
+      accessibilityViewIsModal
+    >
+      {content}
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'flex-end' },
+  inlineOverlay: { ...StyleSheet.absoluteFill, justifyContent: 'flex-end' },
   backdrop: {
     position: 'absolute',
     top: 0,

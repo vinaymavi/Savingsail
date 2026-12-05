@@ -2,9 +2,9 @@ import { memo, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { readExpenses, type Expense } from './database';
-import { amountInMinorUnits, summarizeExpenses, type TagTotal } from './insights';
+import { amountInMinorUnits, summarizeExpenses, type TagTotal } from './utils/insights';
 import { tagAppearance } from './expenseIcons';
-import BottomSheet from './BottomSheet';
+import BottomSheet from './components/BottomSheet';
 
 const periods = [1, 2, 3, 6, 12];
 

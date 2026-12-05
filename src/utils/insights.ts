@@ -1,4 +1,4 @@
-import type { Expense } from './database';
+import type { Expense } from '../database';
 
 export type TagTotal = {
   id: string | null;
@@ -12,14 +12,6 @@ export function amountInMinorUnits(amount: string): bigint {
     throw new Error('Invalid saved amount');
   }
   return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
-}
-
-export function monthRange(endMonth: Date, count: number) {
-  const start = new Date(endMonth.getFullYear(), endMonth.getMonth() - count + 1, 1);
-  const end = new Date(endMonth.getFullYear(), endMonth.getMonth() + 1, 1);
-  const key = (date: Date) =>
-    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-01`;
-  return { start: key(start), end: key(end) };
 }
 
 export function summarizeExpenses(expenses: Expense[]) {

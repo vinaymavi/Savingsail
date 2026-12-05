@@ -4,6 +4,8 @@ import { fiftyEntriesScenario } from './fiftyEntries';
 import { hundredEntriesScenario } from './hundredEntries';
 import { threeHundredEntriesScenario } from './threeHundredEntries';
 import { thousandEntriesScenario } from './thousandEntries';
+import { normalYearScenario } from './normalYear';
+import { heavyYearScenario } from './heavyYear';
 import type { TestScenario } from './shared';
 
 export function testScenarios(): TestScenario[] {
@@ -14,6 +16,8 @@ export function testScenarios(): TestScenario[] {
     hundredEntriesScenario(),
     threeHundredEntriesScenario(),
     thousandEntriesScenario(),
+    normalYearScenario(),
+    heavyYearScenario(),
   ];
 }
 

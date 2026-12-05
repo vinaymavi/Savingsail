@@ -80,6 +80,8 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
   if (amountColumn?.type.toUpperCase() !== 'INTEGER') {
     throw new Error('The existing database uses an older amount format.');
   }
+
+  await db.execAsync('CREATE INDEX IF NOT EXISTS expenses_date_idx ON expenses(date)');
 }
 
 export async function readTags(db: SQLite.SQLiteDatabase): Promise<Tag[]> {

@@ -1,10 +1,26 @@
 # Savingsail project context
 
-The user confirmed the rebuilt iPhone development app resolved the unregistered Expo Symbols error. Expense rows use the native Expo Symbols image view; a 300-entry simulator test showed visible icons after repeated scrolling. Physical-device scrolling, the heavy-user scenario and the original cause remain unverified.
+The user requested a feature for an [automated testing foundation](automated-testing-feature.md), with automation-first, release-wide coverage and local Mac execution initially. The feature is planned; implementation has not started.
 
-The user requested a feature for the Expenses and Insights performance improvements identified in the code review. Its proposed scope and verification are in [the performance feature draft](performance-improvements-draft.md). The user authorized starting implementation with expense-list virtualization; numeric performance targets and a comparable device baseline remain open.
+Review findings awaiting verification and fixes: the tag sheet's collapsed height may remain based on the old window size after rotation or resizing, and VoiceOver may reach the underlying Close expense entry backdrop while tag selection is open. These findings are based on code review and have not been verified on a device.
 
-Feature 3, [developer test data](developer-test-data-draft.md), has development-only controls and an isolated test database. The user confirmed that loading a scenario replaces the previous test data and reported that the interactive flow works. Individual device and failure-case results were not specified.
+The user requested removal of the Back button from the expense form and supplied designs for its empty tag field and tag selection. The form now shows None when no tags are selected and opens a selection view where Done applies choices and Cancel returns to the form without applying changes. Tag creation remains deferred. Interactive and visual verification are pending.
+
+The user requested that tag selection show Done with the current selection count in the header, and show search when more than eight tags exist. The selector filters tag names without clearing selections; device verification remains pending.
+
+The expense form displays up to three selected tags as colored chips and a count for additional tags. Tapping the tag field, including a chip or the count, opens tag selection. Visual and interaction verification remain pending.
+
+The user selected the medium 36 px chip size for the expense-entry flow. The existing soft colored style is retained; visual verification is pending.
+
+The user selected the 28 px rounded checkbox from the Penpot options for tag selection. The implementation uses a gray outline when unchecked and a purple fill with white checkmark when checked; simulator and device visual verification remain pending.
+
+The user reported that the tag selector filled the screen and dismissed while dragging toward the middle. It now uses the shared bottom-sheet surface over the expense form, starting at half screen with expandable and collapsible detents; dismissing it abandons pending tag changes and preserves the expense draft. Gesture, keyboard and device verification remain pending.
+
+The user confirmed that expense icons still disappeared after the list disabled clipped-subview removal. Expense rows now use expo-symbols' native UIImageView-backed SF Symbols instead of a SwiftUI host; icon names and colors are unchanged. An iPhone 16 Plus simulator test loaded the 300-entry fixture, performed eight fast swipes down and eight back up, and a screenshot showed icons on all visible rows after returning. The user then reported an unregistered SymbolModule on the iPhone's older development build. A new signed build including Expo Symbols was installed and launched on the connected device identified by Xcode as Vinay's iPhone 15 Pro; physical-device display and scrolling remain unverified. The exact cause, other scroll positions and the heavy-user scenario also remain unverified.
+
+The user marked [Expenses and Insights performance improvements](performance-improvements-draft.md) completed on 5 December 2026, reporting that performance works as expected. Navigation and list virtualization are committed in b9456ba; a date index is included in the current changes. Numeric targets, comparable device timings and individual unreported checks remain open; unimplemented proposals are potential future improvements.
+
+Feature 3, [developer test data](developer-test-data-draft.md), was marked completed by the user on 5 December 2026. It has development-only controls and an isolated test database. The user confirmed that loading a scenario replaces the previous test data and reported that the interactive flow works. Individual device and failure-case results were not specified. The newer yearly scenarios were checked for counts, dates and tag associations; their individual device loading remains unreported.
 
 The user confirmed that each tag has a user-selectable icon and color. The existing tag table and queries currently store only IDs and names; appearance storage and presentation are not implemented.
 
