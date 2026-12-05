@@ -192,6 +192,32 @@ export async function saveExpenses(
   });
 }
 
+export async function updateExpense(db: SQLite.SQLiteDatabase, id: number, expense: ExpenseInput) {
+  const error = validateExpense(expense);
+  if (error) throw new Error(error);
+  await db.withExclusiveTransactionAsync(async (transaction) => {
+    const result = await transaction.runAsync(
+      'UPDATE expenses SET amount = CAST(? AS INTEGER), date = ?, description = ? WHERE id = ?',
+      amountToPaise(expense.amount).toString(), expense.date, expense.description, id,
+    );
+    if (!result.changes) throw new Error('Expense no longer exists.');
+    await transaction.runAsync('DELETE FROM expense_tags WHERE expense_id = ?', id);
+    for (const tagId of new Set(expense.tagIds ?? [])) {
+      const tag = await transaction.getFirstAsync<Tag>('SELECT id, name FROM tags WHERE id = ?', tagId);
+      if (!tag) throw new Error('A selected tag no longer exists.');
+      await transaction.runAsync('INSERT INTO expense_tags (expense_id, tag_id) VALUES (?, ?)', id, tagId);
+    }
+  });
+}
+
+export async function deleteExpense(db: SQLite.SQLiteDatabase, id: number) {
+  await db.withExclusiveTransactionAsync(async (transaction) => {
+    await transaction.runAsync('DELETE FROM expense_tags WHERE expense_id = ?', id);
+    const result = await transaction.runAsync('DELETE FROM expenses WHERE id = ?', id);
+    if (!result.changes) throw new Error('Expense no longer exists.');
+  });
+}
+
 export async function replaceDeveloperTestData(
   db: SQLite.SQLiteDatabase,
   tags: Tag[],

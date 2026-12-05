@@ -25,11 +25,13 @@ import {
   openDatabase,
   openDeveloperTestDatabase,
   readExpenses,
+  deleteExpense,
 } from './src/database';
 import ExpenseEntry from './src/ExpenseEntry';
 import MoreSheet from './src/MoreSheet';
 import InsightsScreen from './src/InsightsScreen';
 import BottomSheet from './src/components/BottomSheet';
+import SwipeExpense from './src/components/SwipeExpense';
 import { tagAppearance } from './src/expenseIcons';
 
 const artwork = {
@@ -141,6 +143,14 @@ export default function App() {
   const [moreVisible, setMoreVisible] = useState(false);
   const [isTestDatabase, setIsTestDatabase] = useState(false);
   const [entry, setEntry] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [openExpenseId, setOpenExpenseId] = useState<number | null>(null);
+  const [hintExpenseId, setHintExpenseId] = useState<number | null>(null);
+  const hasShownSwipeHint = useRef(false);
+  const swipeHintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [deletingExpense, setDeletingExpense] = useState<Expense | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [selectedExpense, setSelectedExpense] = useState<Expense | null>(null);
   const [showInsights, setShowInsights] = useState(false);
   const [hasVisitedInsights, setHasVisitedInsights] = useState(false);
@@ -181,6 +191,23 @@ export default function App() {
     !hasAny &&
     month.getFullYear() === now.getFullYear() &&
     month.getMonth() === now.getMonth();
+
+  useEffect(() => {
+    if (hasShownSwipeHint.current || loading || error || showInsights || entry || editingExpense || deletingExpense || expenses.length === 0) return;
+    hasShownSwipeHint.current = true;
+    const id = expenses[0].id;
+    setHintExpenseId(id);
+    setOpenExpenseId(id);
+    swipeHintTimer.current = setTimeout(() => {
+      setOpenExpenseId((current) => current === id ? null : current);
+      setHintExpenseId(null);
+      swipeHintTimer.current = null;
+    }, 1000);
+  }, [loading, error, showInsights, entry, editingExpense, deletingExpense, expenses]);
+
+  useEffect(() => () => {
+    if (swipeHintTimer.current) clearTimeout(swipeHintTimer.current);
+  }, []);
 
   async function selectDatabase(useTestDatabase: boolean) {
     const nextDatabase = useTestDatabase
@@ -327,6 +354,12 @@ export default function App() {
         const item = listItem.expense;
         return (
           <View style={[styles.cardPart, listItem.last && styles.cardBottom]}>
+            <SwipeExpense open={openExpenseId === item.id} hint={hintExpenseId === item.id} onOpenChange={(open) => {
+              if (swipeHintTimer.current) clearTimeout(swipeHintTimer.current);
+              swipeHintTimer.current = null;
+              setHintExpenseId(null);
+              setOpenExpenseId((current) => open ? item.id : current === item.id ? null : current);
+            }} onEdit={() => setEditingExpense(item)} onDelete={() => { if (swipeHintTimer.current) clearTimeout(swipeHintTimer.current); swipeHintTimer.current = null; setHintExpenseId(null); setDeleteError(''); setDeletingExpense(item); }}>
             <View style={styles.row}>
               <View
                 style={[styles.expenseIcon, { backgroundColor: tagAppearance(item.tags[0]).background }]}
@@ -368,10 +401,11 @@ export default function App() {
               </View>
               <Text style={styles.rowAmount}>{formatTotal([item])}</Text>
             </View>
+            </SwipeExpense>
           </View>
         );
     },
-    [expenses, firstUse, loading, error, month, monthLabel],
+    [expenses, firstUse, loading, error, month, monthLabel, openExpenseId, hintExpenseId],
   );
 
   return (
@@ -526,16 +560,43 @@ export default function App() {
           onSelectDatabase={selectDatabase}
           onDataChanged={() => setRevision((value) => value + 1)}
         />
-        {entry && db && (
+        {(entry || editingExpense) && db && (
           <ExpenseEntry
             db={db}
-            onClose={() => setEntry(false)}
+            savedExpense={editingExpense ?? undefined}
+            onClose={() => { setEntry(false); setEditingExpense(null); }}
             onSaved={() => {
               setEntry(false);
+              setEditingExpense(null);
               setRevision((value) => value + 1);
             }}
           />
         )}
+        <BottomSheet visible={deletingExpense !== null} onClose={() => { if (!deleteBusy) { setDeletingExpense(null); setOpenExpenseId(null); } }} closeLabel="Cancel delete">
+          <View style={{ padding: 20 }}>
+            <Text accessibilityRole="header" style={[styles.tagSheetTitle, { textAlign: 'center' }]}>Delete expense?</Text>
+            <Text style={[styles.subtle, { marginVertical: 20 }]}>This expense will be removed from your expenses and spending totals.</Text>
+            <Pressable accessibilityRole="button" accessibilityState={{ disabled: deleteBusy }} disabled={deleteBusy} onPress={async () => {
+              if (!db || !deletingExpense) return;
+              setDeleteBusy(true);
+              setDeleteError('');
+              try {
+                await deleteExpense(db, deletingExpense.id);
+                setDeletingExpense(null);
+                setOpenExpenseId(null);
+                setRevision((value) => value + 1);
+              } catch {
+                setDeleteError('Could not delete expense. Please try again.');
+              } finally {
+                setDeleteBusy(false);
+              }
+            }} style={{ backgroundColor: '#ac2046', borderRadius: 10, padding: 16, alignItems: 'center' }}>
+              <Text style={{ color: 'white', fontWeight: '600' }}>{deleteBusy ? 'Deleting…' : 'Delete expense'}</Text>
+            </Pressable>
+            {deleteError ? <Text accessibilityRole="alert" style={styles.error}>{deleteError}</Text> : null}
+            <Pressable accessibilityRole="button" disabled={deleteBusy} onPress={() => { setDeletingExpense(null); setOpenExpenseId(null); }} style={{ padding: 18, alignItems: 'center' }}><Text style={styles.selectorText}>Cancel</Text></Pressable>
+          </View>
+        </BottomSheet>
         <BottomSheet
           visible={picker}
           onClose={() => setPicker(false)}

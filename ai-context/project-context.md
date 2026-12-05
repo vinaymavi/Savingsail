@@ -1,5 +1,7 @@
 # Savingsail project context
 
+Saved expense rows now support swipe-to-delete with confirmation and tap-to-edit. Updates and deletes use database transactions and refresh Expenses and Insights. Simulator and physical-device gesture, accessibility, visual, and persistence verification are pending.
+
 Cancel while editing or adding a draft from review returns to review without applying that draft's changes; the edit screen is titled Edit expense for an existing draft. Interactive verification remains pending.
 
 The [default tags feature](default-tags-feature.md) adds ten user-selected starting tags and stores icon and color; migration and device verification are pending.

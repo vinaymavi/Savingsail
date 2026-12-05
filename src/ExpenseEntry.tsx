@@ -102,22 +102,27 @@ function ExpenseTagChip({ tag }: { tag: Tag }) {
 
 export default function ExpenseEntry({
   db,
+  savedExpense,
   onClose,
   onSaved,
 }: {
   db: SQLiteDatabase;
+  savedExpense?: import('./database').Expense;
   onClose(): void;
   onSaved(): void;
 }) {
-  const [page, setPage] = useState<Page>('capture');
+  const [page, setPage] = useState<Page>(savedExpense ? 'edit' : 'capture');
   const [input, setInput] = useState('');
   const [example] = useState(
     () => expenseExamples[Math.floor(Math.random() * expenseExamples.length)],
   );
   const [drafts, setDrafts] = useState<Draft[]>([]);
-  const [draft, setDraft] = useState<Draft>(blankDraft);
+  const [draft, setDraft] = useState<Draft>(() => savedExpense ? {
+    amount: savedExpense.amount, date: savedExpense.date,
+    description: savedExpense.description ?? '', tagIds: savedExpense.tags.map((tag) => tag.id),
+  } : blankDraft());
   const [editing, setEditing] = useState<number | null>(null);
-  const [manual, setManual] = useState(false);
+  const [manual, setManual] = useState(Boolean(savedExpense));
   const [tags, setTags] = useState<Tag[]>([]);
   const [pendingTagIds, setPendingTagIds] = useState<string[]>([]);
   const [tagSearch, setTagSearch] = useState('');
@@ -398,7 +403,10 @@ export default function ExpenseEntry({
     setBusy(true);
     setError('');
     try {
-      await saveExpenses(
+      if (savedExpense) {
+        const { updateExpense } = await import('./database');
+        await updateExpense(db, savedExpense.id, { ...expenses[0], description: expenses[0].description || null });
+      } else await saveExpenses(
         db,
         expenses.map((item) => ({
           ...item,
@@ -462,7 +470,7 @@ export default function ExpenseEntry({
                 <Text style={styles.link}>Cancel</Text>
               </Pressable>
               <Text style={styles.title}>
-                {page === 'review' ? 'Review expenses' : page === 'dateOptions' ? 'Expense date' : page === 'calendar' ? 'Choose date' : page === 'edit' && editing !== null ? 'Edit expense' : 'Add expense'}
+                {page === 'review' ? 'Review expenses' : page === 'dateOptions' ? 'Expense date' : page === 'calendar' ? 'Choose date' : page === 'edit' && (editing !== null || savedExpense) ? 'Edit expense' : 'Add expense'}
               </Text>
               <View style={{ width: 45 }} />
             </View>
