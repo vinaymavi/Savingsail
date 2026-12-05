@@ -3,6 +3,7 @@ import ExpoModulesCore
 import Foundation
 import FoundationModels
 import Speech
+import UIKit
 
 @available(iOS 26.0, *)
 @Generable
@@ -41,6 +42,10 @@ public class LocalIntelligenceModule: Module {
   public func definition() -> ModuleDefinition {
     Name("LocalIntelligence")
     Events("onTranscript", "onSpeechError", "onSpeechEnd", "onAudioInput", "onAudioSignal")
+
+    AsyncFunction("availableSymbols") { (names: [String]) -> [String] in
+      names.filter { UIImage(systemName: $0) != nil }
+    }
 
     AsyncFunction("availability") { () -> String in
       guard #available(iOS 26.0, *) else { return "Requires iOS 26 or later" }

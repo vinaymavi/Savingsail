@@ -116,6 +116,50 @@ export async function readTags(db: SQLite.SQLiteDatabase): Promise<Tag[]> {
   return db.getAllAsync<Tag>('SELECT id, name, icon, color FROM tags ORDER BY name');
 }
 
+export async function createTag(db: SQLite.SQLiteDatabase, tag: Tag): Promise<void> {
+  const name = tag.name.trim();
+  if (!name) {
+    throw new Error('Enter a tag name.');
+  }
+
+  await db.withExclusiveTransactionAsync(async (transaction) => {
+    const existingTags = await transaction.getAllAsync<{ name: string }>('SELECT name FROM tags');
+    const normalizedName = name.toLocaleLowerCase();
+    if (existingTags.some((existing) => existing.name.trim().toLocaleLowerCase() === normalizedName)) {
+      throw new Error('A tag with this name already exists.');
+    }
+
+    await transaction.runAsync(
+      'INSERT INTO tags (id, name, icon, color) VALUES (?, ?, ?, ?)',
+      tag.id,
+      name,
+      tag.icon ?? null,
+      tag.color ?? null,
+    );
+  });
+}
+
+export async function updateTag(db: SQLite.SQLiteDatabase, tag: Tag): Promise<void> {
+  const name = tag.name.trim();
+  if (!name) throw new Error('Enter a tag name.');
+
+  await db.withExclusiveTransactionAsync(async (transaction) => {
+    const existingTags = await transaction.getAllAsync<{ id: string; name: string }>(
+      'SELECT id, name FROM tags',
+    );
+    if (existingTags.some((existing) =>
+      existing.id !== tag.id && existing.name.trim().toLocaleLowerCase() === name.toLocaleLowerCase()
+    )) {
+      throw new Error('A tag with this name already exists.');
+    }
+    const result = await transaction.runAsync(
+      'UPDATE tags SET name = ?, icon = ?, color = ? WHERE id = ?',
+      name, tag.icon ?? null, tag.color ?? null, tag.id,
+    );
+    if (!result.changes) throw new Error('This tag no longer exists.');
+  });
+}
+
 export async function readExpenses(db: SQLite.SQLiteDatabase, month: string) {
   const rows = await db.getAllAsync<{
     id: number;

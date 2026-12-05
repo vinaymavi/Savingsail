@@ -1,5 +1,6 @@
 # Open questions
 
+- For the More feature, which destination capabilities are included now? Define tag management, recurring-expense behavior, report/export formats, backup and restore semantics, settings, and the About product label. See [More feature draft](more-feature-draft.md).
 - Where are the complete original req v1 and approved revisions? Reconcile them with the candidate register when available.
 - What belongs in the first release, and what acceptance criteria and supported device and OS versions apply?
 - What are the rules for editing and deleting saved expenses and managing tags? Which colors should be available, and which single fallback icon and color should existing tags without appearance data receive?

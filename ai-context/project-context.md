@@ -1,5 +1,31 @@
 # Savingsail project context
 
+The user selected the proposed list of 100 expense-related named icon choices for the tag picker, replacing the full catalog in the picker. Choices are filtered by device availability and searchable by friendly name or SF Symbol name. The list includes repeated symbols with different labels, as presented to the user. Previously stored symbols retain their existing display support. TypeScript and iOS bundling passed; interactive device verification remains pending.
+
+The user requested a ninth tag color and equal spacing across the palette. The palette now has nine evenly sized choices, with a darker matching icon color for the added shade. TypeScript and iOS bundling passed; visual verification remains pending.
+
+The user requested the full icon library, darker matching icon colors and eight tag colors. The picker now uses the installed SF Symbols 7 name catalog, filters it to symbols available on the device through a native module, and virtualizes search results. The library did not provide a popularity ranking. Two palette colors and matching darker foregrounds were added. A missing native function caused a simulator render error after JavaScript refreshed before rebuilding; a guard now reports the required rebuild, and a new simulator build was installed and launched. TypeScript and simulator build passed. Actual picker interaction, availability filtering, palette appearance and physical-device behavior remain unverified; the iPhone requires an updated native build.
+
+The user requested slightly darker tag color choices. The add/edit palette uses deeper pastel colors; previously saved pastel values remain supported. TypeScript verification and visual review follow the change.
+
+Tag-flow verification on 6 December: TypeScript and iOS bundling passed. Review found inconsistent rendering for newly selected icons and pastel colors; the supported new icons and palette now map to the selected appearance, and the picker displays grouped search results. The booted simulator and physical iPhone were detected, but no interactive visual test was performed in this session. The full Penpot icon catalog and visual design match remain unverified.
+
+The user requested the shared add/edit tag form and icon picker match the Penpot designs, including Done at the top left. The form now has a centered header, name field, preview, icon selector, pastel choices and save action; the picker has searchable icon tiles and the requested Done control. TypeScript passed. The iOS bundle passed before the final header cleanup; device visual verification, the complete categorized icon catalog and consistent rendering of every new icon/color remain outstanding. This is not yet a verified design match.
+
+The user requested that selecting a tag open the same form used for adding tags, populated for editing. Tag rows now open that form and save name, icon and color changes against the same tag ID, with case-insensitive duplicate-name validation. Supported custom appearances render in existing tag displays. TypeScript and iOS bundling passed. The form and icon picker remain provisional relative to the supplied design, and device interaction and visual verification are pending.
+
+The user requested screens for Reports & Export, Backup & Restore, App Settings and About, opened from More. These screens are now connected and show the requested design rows. Their actions and setting values remain unimplemented; backup status and build number are explicitly unavailable. About uses the app configuration version and current platform. TypeScript and iOS bundling passed; device and visual verification remain pending.
+
+The user requested Tags and Recurring expenses destination screens and empty states. More now opens both screens. Tags reads the active database, displays an empty state for zero tags and opens the existing provisional creation sheet. Recurring expense persistence and scheduling are not implemented, so the screen shows an unavailable message and its add control is disabled. TypeScript and iOS bundling passed. Visual and interactive verification remain pending.
+
+The user requested the More landing screen first, with Developer options at the bottom. The app now shows the six designed destinations on a full More screen, retains bottom navigation, and opens existing developer controls from a development-only row. Destination rows are currently unavailable pending their implementation. TypeScript and iOS bundling passed; visual and interaction checks remain pending.
+
+An initial More-sheet implementation can list stored tags and create a tag with a searchable ten-item icon list and six color choices. Duplicate names show an error. The icon list, color choices and sheet layout are provisional and have not been checked against the full design. Custom tag appearances are stored but are not yet consistently rendered elsewhere. The remaining destinations and end-to-end device verification are incomplete. TypeScript passed.
+
+The user authorized implementation of the complete More feature on 6 December. Work has started with a database operation for creating tags. The user chose an error for duplicate tag names, ignoring capitalization. More navigation, tag screens and the other destinations remain to be built and verified. Recurring, reporting and backup rules remain open.
+
+The user requested a [More feature draft](more-feature-draft.md) on 6 December, based on annotated Penpot screens for More, Tags, Recurring expenses, Reports & Export, Backup & Restore, App Settings and About. The user confirmed that the feature covers the complete section and that the Tags plus button opens the supplied Create tag flow. Destination details remain to be groomed.
+
 Saved expense rows now support swipe-to-delete with confirmation and tap-to-edit. Updates and deletes use database transactions and refresh Expenses and Insights. Simulator and physical-device gesture, accessibility, visual, and persistence verification are pending.
 
 Cancel while editing or adding a draft from review returns to review without applying that draft's changes; the edit screen is titled Edit expense for an existing draft. Interactive verification remains pending.

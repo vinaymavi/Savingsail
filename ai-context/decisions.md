@@ -10,6 +10,9 @@ These decisions were recorded in the recovered readiness package; reconcile them
 - During Feature 2 review, a person can edit and remove drafts and add another. If any draft is invalid or a batch save fails, the entire batch remains unsaved. Closing entry discards unsaved text and drafts.
 - A standalone manually entered expense saves directly from the manual form. A manually added draft within AI review stays in the batch until the person saves it.
 - Feature 2 uses existing tags; creating tags during entry is deferred.
+- The More feature covers the complete section and its destinations. In Tags, the plus button starts the Create tag flow using the supplied design.
+- A duplicate tag name produces an error. Names are compared ignoring capitalization.
+- The Create tag icon field opens an icon picker with search and selection. A top-left Done control applies a selected icon and is disabled until an icon is selected.
 - Loading a developer test-data scenario replaces the existing test data.
 - Insights tag totals include the full expense amount for each associated tag. An expense with multiple tags contributes its full amount to each tag's total.
 - Tags on the Insights dashboard and Spending by tag sheet are not interactive.

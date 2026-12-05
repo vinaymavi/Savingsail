@@ -29,6 +29,7 @@ import {
 } from './src/database';
 import ExpenseEntry from './src/ExpenseEntry';
 import MoreSheet from './src/MoreSheet';
+import MoreScreen from './src/MoreScreen';
 import InsightsScreen from './src/InsightsScreen';
 import BottomSheet from './src/components/BottomSheet';
 import SwipeExpense from './src/components/SwipeExpense';
@@ -141,6 +142,9 @@ export default function App() {
   const [year, setYear] = useState(month.getFullYear());
   const [picker, setPicker] = useState(false);
   const [moreVisible, setMoreVisible] = useState(false);
+  const [moreSheetPage, setMoreSheetPage] = useState<'more' | 'create'>('more');
+  const [editingTag, setEditingTag] = useState<import('./src/database').Tag | null>(null);
+  const [showMore, setShowMore] = useState(false);
   const [isTestDatabase, setIsTestDatabase] = useState(false);
   const [entry, setEntry] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
@@ -413,10 +417,10 @@ export default function App() {
       <View style={styles.container}>
         <View
           collapsable={false}
-          style={[styles.screenArea, showInsights && styles.inactiveScreen]}
-          pointerEvents={showInsights ? 'none' : 'auto'}
-          accessibilityElementsHidden={showInsights}
-          importantForAccessibility={showInsights ? 'no-hide-descendants' : 'auto'}
+          style={[styles.screenArea, (showInsights || showMore) && styles.inactiveScreen]}
+          pointerEvents={showInsights || showMore ? 'none' : 'auto'}
+          accessibilityElementsHidden={showInsights || showMore}
+          importantForAccessibility={showInsights || showMore ? 'no-hide-descendants' : 'auto'}
         >
           <FlatList
             data={
@@ -482,20 +486,41 @@ export default function App() {
         {hasVisitedInsights && db && (
           <View
             collapsable={false}
-            style={[styles.screenArea, !showInsights && styles.inactiveScreen]}
-            pointerEvents={showInsights ? 'auto' : 'none'}
-            accessibilityElementsHidden={!showInsights}
-            importantForAccessibility={showInsights ? 'auto' : 'no-hide-descendants'}
+            style={[styles.screenArea, (!showInsights || showMore) && styles.inactiveScreen]}
+            pointerEvents={showInsights && !showMore ? 'auto' : 'none'}
+            accessibilityElementsHidden={!showInsights || showMore}
+            importantForAccessibility={showInsights && !showMore ? 'auto' : 'no-hide-descendants'}
           >
             <InsightsScreen database={db} revision={revision} />
           </View>
+        )}
+        {showMore && (
+          <MoreScreen
+            database={db}
+            revision={revision}
+            onDeveloperOptions={() => {
+              setEditingTag(null);
+              setMoreSheetPage('more');
+              setMoreVisible(true);
+            }}
+            onCreateTag={() => {
+              setEditingTag(null);
+              setMoreSheetPage('create');
+              setMoreVisible(true);
+            }}
+            onEditTag={(tag) => {
+              setEditingTag(tag);
+              setMoreSheetPage('create');
+              setMoreVisible(true);
+            }}
+          />
         )}
         <View style={styles.nav}>
           <View style={styles.navBar} />
           <Pressable
             style={({ pressed }) => [styles.navLeft, pressed && styles.navPressed]}
             accessibilityRole="button"
-            accessibilityLabel={showInsights ? 'Expenses' : 'Insights'}
+            accessibilityLabel={showInsights && !showMore ? 'Expenses' : 'Insights'}
             accessibilityState={{ disabled: !db }}
             disabled={!db}
             onPressIn={() => {
@@ -503,10 +528,15 @@ export default function App() {
             }}
             onPress={() => {
               setHasVisitedInsights(true);
-              setShowInsights((visible) => !visible);
+              if (showMore) {
+                setShowMore(false);
+                setShowInsights(true);
+              } else {
+                setShowInsights((visible) => !visible);
+              }
             }}
           >
-            <Icon asset={showInsights ? artwork.receipt : artwork.insights} size={24} />
+            <Icon asset={showInsights && !showMore ? artwork.receipt : artwork.insights} size={24} />
           </Pressable>
           <Pressable
             style={styles.navPlus}
@@ -547,13 +577,15 @@ export default function App() {
             onPressIn={() => {
               void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
             }}
-            onPress={() => setMoreVisible(true)}
+            onPress={() => setShowMore(true)}
           >
             <Icon asset={artwork.more} size={24} />
           </Pressable>
         </View>
         <MoreSheet
           visible={moreVisible}
+          initialPage={moreSheetPage}
+          editingTag={editingTag}
           database={db}
           isTestDatabase={isTestDatabase}
           onClose={() => setMoreVisible(false)}

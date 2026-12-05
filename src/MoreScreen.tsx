@@ -1,0 +1,213 @@
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SymbolView } from 'expo-symbols';
+import type { SQLiteDatabase } from 'expo-sqlite';
+import { readTags, type Tag } from './database';
+import { tagAppearance } from './expenseIcons';
+
+type Props = {
+  database: SQLiteDatabase | null;
+  revision: number;
+  onDeveloperOptions(): void;
+  onCreateTag(): void;
+  onEditTag(tag: Tag): void;
+};
+
+type Page = 'more' | 'tags' | 'recurring' | 'reports' | 'backup' | 'settings' | 'about';
+
+const appVersion: string = require('../app.json').expo.version;
+
+const pageTitles: Record<Exclude<Page, 'more'>, string> = {
+  tags: 'Tags',
+  recurring: 'Recurring expenses',
+  reports: 'Reports & Export',
+  backup: 'Backup & Restore',
+  settings: 'App Settings',
+  about: 'About',
+};
+
+function InformationRow({ title, detail, value, showChevron = false }: {
+  title: string;
+  detail?: string;
+  value?: string;
+  showChevron?: boolean;
+}) {
+  return (
+    <View style={styles.row}>
+      <View style={styles.infoContent}>
+        <Text style={styles.label}>{title}</Text>
+        {detail ? <Text style={styles.rowDetail}>{detail}</Text> : null}
+      </View>
+      {value ? <Text style={styles.value}>{value}</Text> : null}
+      {showChevron ? <Text style={styles.chevron}>›</Text> : null}
+    </View>
+  );
+}
+
+export default function MoreScreen({ database, revision, onDeveloperOptions, onCreateTag, onEditTag }: Props) {
+  const [page, setPage] = useState<Page>('more');
+  const [tags, setTags] = useState<Tag[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (page !== 'tags' || !database) return;
+    let active = true;
+    setLoading(true);
+    setError('');
+    readTags(database).then((result) => {
+      if (active) setTags(result);
+    }).catch(() => {
+      if (active) setError('Could not load tags.');
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [database, page, revision]);
+
+  if (page === 'more') {
+    const destinations = [
+      { label: 'Tags', page: 'tags' as const },
+      { label: 'Recurring expenses', page: 'recurring' as const },
+      { label: 'Reports & Export', page: 'reports' as const },
+      { label: 'Backup & Restore', page: 'backup' as const },
+      { label: 'App Settings', page: 'settings' as const },
+      { label: 'About', page: 'about' as const },
+    ];
+    return (
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text accessibilityRole="header" style={styles.title}>More</Text>
+        <View style={styles.rows}>
+          {destinations.map((destination) => (
+            <Pressable
+              key={destination.label}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !destination.page }}
+              disabled={!destination.page}
+              onPress={() => destination.page && setPage(destination.page)}
+              style={styles.row}
+            >
+              <Text style={styles.label}>{destination.label}</Text>
+              <Text style={styles.chevron}>›</Text>
+            </Pressable>
+          ))}
+          {__DEV__ && (
+            <Pressable accessibilityRole="button" onPress={onDeveloperOptions} style={styles.row}>
+              <Text style={styles.label}>Developer options</Text>
+              <Text style={styles.chevron}>›</Text>
+            </Pressable>
+          )}
+        </View>
+      </ScrollView>
+    );
+  }
+
+  return (
+    <ScrollView contentContainerStyle={styles.content}>
+      <View style={styles.header}>
+        <Pressable accessibilityRole="button" onPress={() => setPage('more')} style={styles.back}>
+          <Text style={styles.action}>‹ More</Text>
+        </Pressable>
+        <Text accessibilityRole="header" style={styles.headerTitle}>
+          {pageTitles[page]}
+        </Text>
+        {(page === 'tags' || page === 'recurring') && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={page === 'tags' ? 'Create tag' : 'Create recurring expense'}
+          accessibilityState={{ disabled: page === 'recurring' }}
+          disabled={page === 'recurring'}
+          onPress={onCreateTag}
+          style={styles.add}
+        >
+          <Text style={styles.addText}>+</Text>
+        </Pressable>
+        )}
+      </View>
+      {page === 'recurring' ? (
+        <View>
+          <Text style={styles.description}>Keep track of your recurring expenses.</Text>
+          <Text style={styles.empty}>Recurring expenses are not available yet.</Text>
+        </View>
+      ) : page === 'tags' ? (
+        <View style={styles.rows}>
+          {!database || loading ? <ActivityIndicator accessibilityLabel="Loading tags" /> : null}
+          {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+          {database && !loading && !error && tags.length === 0 ? (
+            <Text style={styles.empty}>No tags yet.</Text>
+          ) : null}
+          {!loading && !error && tags.map((tag) => {
+            const appearance = tagAppearance(tag);
+            return (
+              <Pressable key={tag.id} accessibilityRole="button" accessibilityLabel={`Edit ${tag.name}`} onPress={() => onEditTag(tag)} style={styles.row}>
+                <View style={styles.tagInfo}>
+                  <View style={[styles.icon, { backgroundColor: appearance.background }]}>
+                    {Platform.OS === 'ios' && (
+                      <SymbolView name={appearance.icon} tintColor={appearance.color} size={20} style={styles.symbol} />
+                    )}
+                  </View>
+                  <Text style={styles.label}>{tag.name}</Text>
+                </View>
+                <Text style={styles.chevron}>›</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : page === 'reports' ? (
+        <View style={styles.rows}>
+          <Text style={styles.sectionTitle}>Reports</Text>
+          <InformationRow title="Last 7 days" showChevron />
+          <InformationRow title="Last 1 month" showChevron />
+          <InformationRow title="Last 1 year" showChevron />
+        </View>
+      ) : page === 'backup' ? (
+        <View style={styles.rows}>
+          <InformationRow title="Backup now" showChevron />
+          <InformationRow title="Last backup" detail="Backup status unavailable" />
+          <InformationRow title="Restore backup" showChevron />
+        </View>
+      ) : page === 'settings' ? (
+        <View style={styles.rows}>
+          <Text style={styles.sectionTitle}>Navigation</Text>
+          <InformationRow title="Navigation labels" showChevron />
+          <InformationRow title="Hide navigation on scroll" showChevron />
+          <InformationRow title="Idle animation" showChevron />
+          <InformationRow title="Haptic feedback" showChevron />
+        </View>
+      ) : (
+        <View style={styles.rows}>
+          <Text style={styles.sectionTitle}>Expense Manager</Text>
+          <Text style={styles.description}>Your personal AI financial companion</Text>
+          <InformationRow title="App version" value={appVersion} />
+          <InformationRow title="Build" value="Unavailable" />
+          <InformationRow title="Platform" value={Platform.OS === 'ios' ? 'iOS' : Platform.OS} />
+        </View>
+      )}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 140 },
+  title: { color: '#22205c', fontSize: 32, fontWeight: '700', marginBottom: 24 },
+  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 24, gap: 12 },
+  back: { minHeight: 44, justifyContent: 'center' },
+  action: { color: '#6654e8', fontSize: 14, fontWeight: '600' },
+  headerTitle: { color: '#22205c', fontSize: 22, fontWeight: '700', flex: 1 },
+  add: { width: 44, height: 44, borderRadius: 12, backgroundColor: '#e9e7ff', alignItems: 'center', justifyContent: 'center' },
+  addText: { color: '#6654e8', fontSize: 25 },
+  rows: { gap: 12 },
+  row: { minHeight: 56, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: '#d9dcef', backgroundColor: '#f8faff', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  tagInfo: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  icon: { width: 36, height: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  symbol: { width: 22, height: 22 },
+  label: { color: '#22205c', fontSize: 15, fontWeight: '600' },
+  chevron: { color: '#6654e8', fontSize: 25 },
+  description: { color: '#66667a', fontSize: 14, marginBottom: 16 },
+  empty: { color: '#66667a', fontSize: 15 },
+  error: { color: '#a01830', fontSize: 15 },
+  infoContent: { flex: 1 },
+  rowDetail: { color: '#66667a', fontSize: 12, marginTop: 4 },
+  sectionTitle: { color: '#22205c', fontSize: 16, fontWeight: '600' },
+  value: { color: '#66667a', fontSize: 14 },
+});
