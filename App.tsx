@@ -18,6 +18,7 @@ import * as Haptics from 'expo-haptics';
 import { Asset } from 'expo-asset';
 import { SvgUri } from 'react-native-svg';
 import { Host, Icon as NativeIcon } from '@expo/ui';
+import { SymbolView } from 'expo-symbols';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import {
   Expense,
@@ -334,14 +335,12 @@ export default function App() {
                 importantForAccessibility="no"
               >
                 {Platform.OS === 'ios' ? (
-                  <Host style={styles.iconHost}>
-                    <NativeIcon
-                      name={tagAppearance(item.tags[0]).icon}
-                      size={22}
-                      color={tagAppearance(item.tags[0]).color}
-                      style={{ width: 24, height: 24 }}
-                    />
-                  </Host>
+                  <SymbolView
+                    name={tagAppearance(item.tags[0]).icon}
+                    size={22}
+                    tintColor={tagAppearance(item.tags[0]).color}
+                    style={styles.iconHost}
+                  />
                 ) : (
                   <Icon asset={artwork.receipt} size={22} />
                 )}
@@ -388,6 +387,7 @@ export default function App() {
             }
             keyExtractor={expenseListKey}
             contentContainerStyle={styles.expenseScroll}
+            removeClippedSubviews={false}
             showsVerticalScrollIndicator={false}
             stickyHeaderIndices={!loading && !error && !firstUse ? stickySummaryIndices : noStickyIndices}
             renderItem={renderExpenseListItem}

@@ -1,5 +1,7 @@
 # Savingsail project context
 
+The user confirmed the rebuilt iPhone development app resolved the unregistered Expo Symbols error. Expense rows use the native Expo Symbols image view; a 300-entry simulator test showed visible icons after repeated scrolling. Physical-device scrolling, the heavy-user scenario and the original cause remain unverified.
+
 The user requested a feature for the Expenses and Insights performance improvements identified in the code review. Its proposed scope and verification are in [the performance feature draft](performance-improvements-draft.md). The user authorized starting implementation with expense-list virtualization; numeric performance targets and a comparable device baseline remain open.
 
 Feature 3, [developer test data](developer-test-data-draft.md), has development-only controls and an isolated test database. The user confirmed that loading a scenario replaces the previous test data and reported that the interactive flow works. Individual device and failure-case results were not specified.
