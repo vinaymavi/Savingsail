@@ -116,9 +116,17 @@ export default function RecurringExpenses({ database, revision, onBack, onChange
     <>
       <ScrollView contentContainerStyle={styles.content} {...navigationScrollProps}>
         <View style={styles.header}>
-          <Pressable onPress={onBack} accessibilityRole="button"><Text style={styles.action}>‹ More</Text></Pressable>
-          <Text style={styles.title} accessibilityRole="header">Recurring expenses</Text>
-          <Pressable onPress={() => openForm()} accessibilityRole="button" accessibilityLabel="Create recurring expense" style={styles.add}><Text style={styles.addText}>+</Text></Pressable>
+          <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back to More" style={styles.back}>
+            <View style={styles.backCircle}>
+              <Text style={styles.backChevron}>‹</Text>
+            </View>
+          </Pressable>
+          <View style={styles.titleRow}>
+            <Text style={styles.title} accessibilityRole="header">Recurring expenses</Text>
+            <Pressable onPress={() => openForm()} accessibilityRole="button" accessibilityLabel="Create recurring expense" style={styles.add}>
+              <Text style={styles.addText}>+</Text>
+            </Pressable>
+          </View>
         </View>
         {loading && <ActivityIndicator accessibilityLabel="Loading recurring expenses" />}
         {!visible && !!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
@@ -282,8 +290,12 @@ const styles = StyleSheet.create({
   emptyTitle: { color: '#22205c', fontSize: 22, fontWeight: '700', textAlign: 'center' },
   emptyDescription: { color: '#66667a', fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 10, maxWidth: 280 },
   emptyButton: { backgroundColor: '#6654e8', borderRadius: 12, paddingHorizontal: 22, minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 24 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 24 },
-  title: { flex: 1, color: '#22205c', fontSize: 22, fontWeight: '700' },
+  header: { marginBottom: 24 },
+  back: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+  backCircle: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#e9e7ff', alignItems: 'center', justifyContent: 'center' },
+  backChevron: { color: '#6654e8', fontSize: 32, lineHeight: 36 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  title: { flex: 1, color: '#22205c', fontSize: 32, fontWeight: '700' },
   action: { color: '#6654e8', fontSize: 14, fontWeight: '600' },
   add: { width: 44, height: 44, borderRadius: 12, backgroundColor: '#e9e7ff', alignItems: 'center', justifyContent: 'center' },
   addText: { color: '#6654e8', fontSize: 25 },

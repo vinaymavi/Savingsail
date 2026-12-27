@@ -118,22 +118,26 @@ export default function MoreScreen({ database, revision, onDeveloperOptions, onC
   return (
     <ScrollView contentContainerStyle={styles.content} {...navigationScrollProps}>
       <View style={styles.header}>
-        <Pressable accessibilityRole="button" onPress={() => setPage('more')} style={styles.back}>
-          <Text style={styles.action}>‹ More</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel="Back to More" onPress={() => setPage('more')} style={styles.back}>
+          <View style={styles.backCircle}>
+            <Text style={styles.backChevron}>‹</Text>
+          </View>
         </Pressable>
-        <Text accessibilityRole="header" style={styles.headerTitle}>
-          {pageTitles[page]}
-        </Text>
-        {page === 'tags' && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Create tag"
-          onPress={onCreateTag}
-          style={styles.add}
-        >
-          <Text style={styles.addText}>+</Text>
-        </Pressable>
-        )}
+        <View style={styles.titleRow}>
+          <Text accessibilityRole="header" style={styles.headerTitle}>
+            {pageTitles[page]}
+          </Text>
+          {page === 'tags' && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Create tag"
+              onPress={onCreateTag}
+              style={styles.add}
+            >
+              <Text style={styles.addText}>+</Text>
+            </Pressable>
+          )}
+        </View>
       </View>
       {page === 'tags' ? (
         <View style={styles.rows}>
@@ -203,10 +207,13 @@ export default function MoreScreen({ database, revision, onDeveloperOptions, onC
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 140 },
   title: { color: '#22205c', fontSize: 32, fontWeight: '700', marginBottom: 24 },
-  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 24, gap: 12 },
-  back: { minHeight: 44, justifyContent: 'center' },
+  header: { marginBottom: 24 },
+  back: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+  backCircle: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#e9e7ff', alignItems: 'center', justifyContent: 'center' },
+  backChevron: { color: '#6654e8', fontSize: 32, lineHeight: 36 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   action: { color: '#6654e8', fontSize: 14, fontWeight: '600' },
-  headerTitle: { color: '#22205c', fontSize: 22, fontWeight: '700', flex: 1 },
+  headerTitle: { color: '#22205c', fontSize: 32, fontWeight: '700', flex: 1 },
   add: { width: 44, height: 44, borderRadius: 12, backgroundColor: '#e9e7ff', alignItems: 'center', justifyContent: 'center' },
   addText: { color: '#6654e8', fontSize: 25 },
   rows: { gap: 12 },
