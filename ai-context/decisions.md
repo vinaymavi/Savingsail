@@ -1,5 +1,7 @@
 # Confirmed decisions
 
+- The user accepted 20 default tags: Groceries; Dining & Drinks; Transport; Shopping; Clothing; Bills & Utilities; Rent & Housing; Home & Maintenance; Healthcare; Personal Care; Fitness & Sports; Entertainment; Subscriptions; Travel; Education; Family & Childcare; Pets; Gifts & Donations; Insurance; Taxes & Fees. They are seeded in new app databases and added once to existing app databases; developer test scenarios retain their own tags.
+- For AI tagging, prefer specific existing tags, use multiple tags when each adds clear meaning, avoid unsupported assumptions, and leave tags empty when uncertain. Respect user changes to the tag list. Suggestions remain subject to user review.
 - About displays the app version without a separate build number. The app version maps to a GitHub tag for the corresponding release.
 
 These decisions were recorded in the recovered readiness package; reconcile them with original source material if it becomes available.

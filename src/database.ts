@@ -141,6 +141,27 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
       }
       await transaction.runAsync('INSERT INTO app_migrations (name) VALUES (?)', 'default-tags-v1');
     }
+
+    const expandedDefaults = await transaction.getFirstAsync<{ name: string }>(
+      'SELECT name FROM app_migrations WHERE name = ?', 'default-tags-v2',
+    );
+    if (!expandedDefaults) {
+      if (!db.databasePath.endsWith('/savingsail-test-data.db')) {
+        await transaction.runAsync(
+          `UPDATE tags SET name = ? WHERE id = ? AND name = ? COLLATE NOCASE
+           AND NOT EXISTS (SELECT 1 FROM tags WHERE name = ? COLLATE NOCASE)`,
+          'Dining & Drinks', 'default-dining', 'Dining', 'Dining & Drinks',
+        );
+        for (const tag of defaultTags) {
+          await transaction.runAsync(
+            `INSERT OR IGNORE INTO tags (id, name, icon, color)
+             SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM tags WHERE name = ? COLLATE NOCASE)`,
+            tag.id, tag.name, tag.icon, tag.color, tag.name,
+          );
+        }
+      }
+      await transaction.runAsync('INSERT INTO app_migrations (name) VALUES (?)', 'default-tags-v2');
+    }
   });
 }
 
