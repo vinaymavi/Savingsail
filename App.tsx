@@ -18,7 +18,7 @@ import {
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
 import { Asset } from 'expo-asset';
-import { SvgUri } from 'react-native-svg';
+import Svg, { Path, SvgUri } from 'react-native-svg';
 import { Host, Icon as NativeIcon } from '@expo/ui';
 import { SymbolView } from 'expo-symbols';
 import type { SQLiteDatabase } from 'expo-sqlite';
@@ -33,6 +33,8 @@ import {
 import ExpenseEntry from './src/ExpenseEntry';
 import MoreSheet from './src/MoreSheet';
 import MoreScreen from './src/MoreScreen';
+import { runDueMockBackup } from './src/backupMock';
+import { backupNative } from './src/backupNative';
 import InsightsScreen from './src/InsightsScreen';
 import BottomSheet from './src/components/BottomSheet';
 import SwipeExpense from './src/components/SwipeExpense';
@@ -183,6 +185,10 @@ export default function App() {
     setSettingsBusy(true);
     setSettingsError('');
     try {
+      if (key === 'backupNotificationsEnabled' && value && !await backupNative.requestBackupNotifications()) {
+        setSettingsError('Enable notifications for Savingsail in iPhone Settings to use backup notifications.');
+        return;
+      }
       await saveSetting(settingsDb, key, value);
       setSettings((current) => ({ ...current, [key]: value }));
       if (key === 'hideNavigationOnScroll' && !value) setNavHidden(false);
@@ -327,6 +333,16 @@ export default function App() {
     scrollStart.current = null;
     setScrolling(false);
   }, [showInsights, showMore]);
+
+  useEffect(() => {
+    if (!__DEV__ || !settingsDb || isTestDatabase) return;
+    const check = () => { void runDueMockBackup(settingsDb).catch(() => {}); };
+    check();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') check();
+    });
+    return () => subscription.remove();
+  }, [settingsDb, isTestDatabase]);
 
   async function selectDatabase(useTestDatabase: boolean) {
     const nextDatabase = useTestDatabase
@@ -639,6 +655,11 @@ export default function App() {
             database={db}
             revision={revision}
             onRecurringChanged={() => setRevision((value) => value + 1)}
+            onBackupRestored={async () => {
+              if (!settingsDb) return;
+              setSettings(await readSettings(settingsDb));
+              setRevision((value) => value + 1);
+            }}
             settings={settings}
             settingsDisabled={!settingsReady || settingsBusy}
             settingsError={settingsError}
@@ -666,24 +687,24 @@ export default function App() {
           <Pressable
             style={({ pressed }) => [styles.navLeft, pressed && styles.navPressed]}
             accessibilityRole="button"
-            accessibilityLabel={showInsights && !showMore ? 'Expenses' : 'Insights'}
+            accessibilityLabel={showInsights || showMore ? 'Expenses' : 'Insights'}
             accessibilityState={{ disabled: !db }}
             disabled={!db}
             onPressIn={() => {
               if (settings.hapticFeedbackEnabled) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
             }}
             onPress={() => {
-              setHasVisitedInsights(true);
-              if (showMore) {
+              if (showInsights || showMore) {
                 setShowMore(false);
-                setShowInsights(true);
+                setShowInsights(false);
               } else {
-                setShowInsights((visible) => !visible);
+                setHasVisitedInsights(true);
+                setShowInsights(true);
               }
             }}
           >
-            <Icon asset={showInsights && !showMore ? artwork.receipt : artwork.insights} size={settings.showNavigationLabels ? 20 : 24} />
-            {settings.showNavigationLabels && <Text style={styles.navLabel}>{showInsights && !showMore ? 'Expenses' : 'Insights'}</Text>}
+            <Icon asset={showInsights || showMore ? artwork.receipt : artwork.insights} size={settings.showNavigationLabels ? 20 : 24} />
+            {settings.showNavigationLabels && <Text style={styles.navLabel}>{showInsights || showMore ? 'Expenses' : 'Insights'}</Text>}
           </Pressable>
           <Pressable
             style={styles.navPlus}
@@ -755,7 +776,13 @@ export default function App() {
         )}
         <BottomSheet visible={deletingExpense !== null} onClose={() => { if (!deleteBusy) { setDeletingExpense(null); setOpenExpenseId(null); } }} closeLabel="Cancel delete">
           <View style={{ padding: 20 }}>
-            <Text accessibilityRole="header" style={[styles.tagSheetTitle, { textAlign: 'center' }]}>Delete expense?</Text>
+            <View style={styles.deleteSheetHeader}>
+              <Pressable accessibilityRole="button" disabled={deleteBusy} onPress={() => { setDeletingExpense(null); setOpenExpenseId(null); }} style={styles.deleteSheetAction}>
+                <Text style={styles.deleteSheetCancel}>Cancel</Text>
+              </Pressable>
+              <Text accessibilityRole="header" style={[styles.tagSheetTitle, styles.deleteSheetTitle]}>Delete expense?</Text>
+              <View style={styles.deleteSheetAction} />
+            </View>
             <Text style={[styles.subtle, { marginVertical: 20 }]}>This expense will be removed from your expenses and spending totals.</Text>
             <Pressable accessibilityRole="button" accessibilityState={{ disabled: deleteBusy }} disabled={deleteBusy} onPress={async () => {
               if (!db || !deletingExpense) return;
@@ -775,7 +802,6 @@ export default function App() {
               <Text style={{ color: 'white', fontWeight: '600' }}>{deleteBusy ? 'Deleting…' : 'Delete expense'}</Text>
             </Pressable>
             {deleteError ? <Text accessibilityRole="alert" style={styles.error}>{deleteError}</Text> : null}
-            <Pressable accessibilityRole="button" disabled={deleteBusy} onPress={() => { setDeletingExpense(null); setOpenExpenseId(null); }} style={{ padding: 18, alignItems: 'center' }}><Text style={styles.selectorText}>Cancel</Text></Pressable>
           </View>
         </BottomSheet>
         <BottomSheet
@@ -787,19 +813,25 @@ export default function App() {
               <Text style={styles.sheetTitle}>Select month</Text>
               <View style={styles.yearRow}>
                 <Pressable
+                  accessibilityRole="button"
                   accessibilityLabel="Previous year"
                   onPress={() => setYear(year - 1)}
                   style={styles.yearButton}
                 >
-                  <Text style={styles.yearText}>‹</Text>
+                  <Svg width={24} height={24} viewBox="0 0 24 24">
+                    <Path d="M15 5L8 12L15 19" fill="none" stroke="#6654e8" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+                  </Svg>
                 </Pressable>
                 <Text style={styles.yearText}>{year}</Text>
                 <Pressable
+                  accessibilityRole="button"
                   accessibilityLabel="Next year"
                   onPress={() => setYear(year + 1)}
                   style={styles.yearButton}
                 >
-                  <Text style={styles.yearText}>›</Text>
+                  <Svg width={24} height={24} viewBox="0 0 24 24">
+                    <Path d="M9 5L16 12L9 19" fill="none" stroke="#6654e8" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+                  </Svg>
                 </Pressable>
               </View>
               <View style={styles.grid}>
@@ -995,6 +1027,10 @@ const styles = StyleSheet.create({
   },
   tagSheetSpacer: { width: 48 },
   tagSheetTitle: { color: '#22205c', fontSize: 18, fontWeight: '600' },
+  deleteSheetHeader: { flexDirection: 'row', alignItems: 'center' },
+  deleteSheetAction: { width: 60 },
+  deleteSheetCancel: { color: '#6654e8', fontWeight: '600' },
+  deleteSheetTitle: { flex: 1, textAlign: 'center' },
   tagSheetDone: { width: 48, minHeight: 44, alignItems: 'flex-end', justifyContent: 'center' },
   tagSheetDoneText: { color: '#6654e8', fontSize: 14, fontWeight: '600' },
   tagSheetDescription: { color: '#66667a', textAlign: 'center', fontSize: 13, marginBottom: 12 },
@@ -1098,8 +1134,8 @@ const styles = StyleSheet.create({
   yearButton: {
     width: 44,
     height: 44,
-    borderRadius: 12,
-    backgroundColor: '#f6f7fc',
+    borderRadius: 22,
+    backgroundColor: '#e9e7ff',
     alignItems: 'center',
     justifyContent: 'center',
   },

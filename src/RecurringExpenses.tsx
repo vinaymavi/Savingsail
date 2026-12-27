@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type ScrollViewProps } from 'react-native';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { SymbolView } from 'expo-symbols';
+import Svg, { Path } from 'react-native-svg';
 import BottomSheet from './components/BottomSheet';
 import TagPicker, { SelectedTagChips } from './components/TagPicker';
 import SwipeExpense from './components/SwipeExpense';
@@ -41,6 +42,7 @@ export default function RecurringExpenses({ database, revision, onBack, onChange
   const [amount, setAmount] = useState('');
   const [description, setDescription] = useState('');
   const [frequency, setFrequency] = useState<Frequency>('monthly');
+  const [pendingFrequency, setPendingFrequency] = useState<Frequency>('monthly');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [active, setActive] = useState(true);
   const [page, setPage] = useState<SheetPage>('form');
@@ -116,9 +118,21 @@ export default function RecurringExpenses({ database, revision, onBack, onChange
     <>
       <ScrollView contentContainerStyle={styles.content} {...navigationScrollProps}>
         <View style={styles.header}>
-          <Pressable onPress={onBack} accessibilityRole="button"><Text style={styles.action}>‹ More</Text></Pressable>
-          <Text style={styles.title} accessibilityRole="header">Recurring expenses</Text>
-          <Pressable onPress={() => openForm()} accessibilityRole="button" accessibilityLabel="Create recurring expense" style={styles.add}><Text style={styles.addText}>+</Text></Pressable>
+          <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back to More" style={styles.back}>
+            <View style={styles.backCircle}>
+              <Svg width={24} height={24} viewBox="0 0 24 24">
+                <Path d="M15 5L8 12L15 19" fill="none" stroke="#6654e8" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+              </Svg>
+            </View>
+          </Pressable>
+          <View style={styles.titleRow}>
+            <Text style={styles.title} accessibilityRole="header">Recurring expenses</Text>
+            <Pressable onPress={() => openForm()} accessibilityRole="button" accessibilityLabel="Create recurring expense" style={styles.add}>
+              <Svg width={24} height={24} viewBox="0 0 24 24">
+                <Path d="M12 5V19M5 12H19" fill="none" stroke="#6654e8" strokeWidth={2.5} strokeLinecap="round" />
+              </Svg>
+            </Pressable>
+          </View>
         </View>
         {loading && <ActivityIndicator accessibilityLabel="Loading recurring expenses" />}
         {!visible && !!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
@@ -227,9 +241,15 @@ export default function RecurringExpenses({ database, revision, onBack, onChange
       <BottomSheet visible={visible} onClose={() => { if (!busy) setVisible(false); }} closeLabel="Close recurring expense" keyboardAware initialHeightRatio={0.75}>
         <View style={styles.sheetContent}>
         <View style={styles.sheetHeader}>
-          <Pressable onPress={() => page === 'form' ? setVisible(false) : setPage('form')} disabled={busy} accessibilityRole="button"><Text style={styles.action}>{page === 'form' ? 'Cancel' : 'Back'}</Text></Pressable>
+          {page === 'form' ? (
+            <Pressable onPress={() => setVisible(false)} disabled={busy} accessibilityRole="button" style={styles.headerSpacer}><Text style={styles.action}>Cancel</Text></Pressable>
+          ) : <View style={styles.headerSpacer} />}
           <Text style={styles.sheetTitle}>{page === 'schedule' ? 'Select schedule' : editing ? 'Edit recurring expense' : 'Create recurring'}</Text>
-          <View style={styles.headerSpacer} />
+          {page === 'schedule' ? (
+            <Pressable accessibilityRole="button" style={[styles.headerSpacer, styles.headerDone]} onPress={() => { setFrequency(pendingFrequency); setPage('form'); }}>
+              <Text style={styles.action}>Done</Text>
+            </Pressable>
+          ) : <View style={styles.headerSpacer} />}
         </View>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form}>
           {page === 'form' && <>
@@ -239,7 +259,7 @@ export default function RecurringExpenses({ database, revision, onBack, onChange
               <Text style={styles.fieldLabel}>Tags · Optional</Text>
               {selectedTagObjects.length ? <SelectedTagChips tags={selectedTagObjects} /> : <Text style={styles.input}>None</Text>}
             </Pressable>
-            <Pressable onPress={() => setPage('schedule')} accessibilityRole="button" style={styles.field}><Text style={styles.fieldLabel}>Repeat</Text><Text style={styles.input}>{scheduleLabel}  ›</Text></Pressable>
+            <Pressable onPress={() => { setPendingFrequency(frequency); setPage('schedule'); }} accessibilityRole="button" style={styles.field}><Text style={styles.fieldLabel}>Repeat</Text><Text style={styles.input}>{scheduleLabel}  ›</Text></Pressable>
             {editing && (
               <View style={styles.statusRow}>
                 <View style={styles.statusText}>
@@ -253,8 +273,14 @@ export default function RecurringExpenses({ database, revision, onBack, onChange
             <Pressable onPress={submit} disabled={busy} accessibilityRole="button" style={styles.primary}><Text style={styles.primaryText}>{busy ? 'Saving…' : editing ? 'Save changes' : 'Create recurring expense'}</Text></Pressable>
           </>}
           {page === 'schedule' && <>
-            {frequencies.map((item) => <Pressable key={item.value} onPress={() => setFrequency(item.value)} accessibilityRole="radio" accessibilityState={{ checked: frequency === item.value }} style={[styles.option, frequency === item.value && styles.selected]}><Text style={styles.label}>{item.label}{frequency === item.value ? '  ✓' : ''}</Text></Pressable>)}
-            <Pressable onPress={() => setPage('form')} accessibilityRole="button" style={styles.primary}><Text style={styles.primaryText}>Apply</Text></Pressable>
+            {frequencies.map((item) => (
+              <Pressable key={item.value} onPress={() => setPendingFrequency(item.value)} accessibilityRole="radio" accessibilityState={{ checked: pendingFrequency === item.value }} style={styles.option}>
+                <Text style={styles.label}>{item.label}</Text>
+                <View accessibilityElementsHidden importantForAccessibility="no" style={[styles.checkbox, pendingFrequency === item.value && styles.checkboxSelected]}>
+                  {pendingFrequency === item.value && <Svg width={18} height={18} viewBox="0 0 20 20"><Path d="M4 10.5l4 4L16 5.5" fill="none" stroke="#FFFFFF" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /></Svg>}
+                </View>
+              </Pressable>
+            ))}
           </>}
 
         </ScrollView>
@@ -282,11 +308,13 @@ const styles = StyleSheet.create({
   emptyTitle: { color: '#22205c', fontSize: 22, fontWeight: '700', textAlign: 'center' },
   emptyDescription: { color: '#66667a', fontSize: 15, lineHeight: 22, textAlign: 'center', marginTop: 10, maxWidth: 280 },
   emptyButton: { backgroundColor: '#6654e8', borderRadius: 12, paddingHorizontal: 22, minHeight: 48, alignItems: 'center', justifyContent: 'center', marginTop: 24 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 24 },
-  title: { flex: 1, color: '#22205c', fontSize: 22, fontWeight: '700' },
+  header: { marginBottom: 24 },
+  back: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+  backCircle: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#e9e7ff', alignItems: 'center', justifyContent: 'center' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  title: { flex: 1, color: '#22205c', fontSize: 32, fontWeight: '700' },
   action: { color: '#6654e8', fontSize: 14, fontWeight: '600' },
   add: { width: 44, height: 44, borderRadius: 12, backgroundColor: '#e9e7ff', alignItems: 'center', justifyContent: 'center' },
-  addText: { color: '#6654e8', fontSize: 25 },
   ruleCard: { marginBottom: 12, borderWidth: 1, borderColor: '#d9dcef', borderRadius: 12, overflow: 'hidden', backgroundColor: '#fff' },
   expenseRow: { minHeight: 72, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 10 },
   expenseIcon: { width: 40, height: 40, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
@@ -312,15 +340,17 @@ const styles = StyleSheet.create({
   sheetContent: { flex: 1 },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingBottom: 16 },
   sheetTitle: { color: '#22205c', fontSize: 17, fontWeight: '700', textAlign: 'center', flex: 1 },
-  headerSpacer: { width: 45 },
+  headerSpacer: { width: 56 },
+  headerDone: { alignItems: 'flex-end' },
   form: { gap: 10, paddingBottom: 28 },
   field: { backgroundColor: '#f2f3fa', borderRadius: 10, padding: 12 },
   statusRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12 },
   statusText: { flex: 1 },
   fieldLabel: { color: '#66667a', fontSize: 12 },
   input: { color: '#22205c', fontSize: 16, minHeight: 30 },
-  option: { minHeight: 45, backgroundColor: '#f2f3fa', borderRadius: 8, justifyContent: 'center', paddingHorizontal: 12 },
-  selected: { borderColor: '#6654e8', borderWidth: 1 },
+  option: { minHeight: 56, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: '#d9dcef', backgroundColor: '#f8faff', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  checkbox: { width: 24, height: 24, borderWidth: 1, borderColor: '#66667a', borderRadius: 5, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  checkboxSelected: { borderColor: '#6654e8', backgroundColor: '#6654e8' },
   primary: { minHeight: 48, borderRadius: 10, backgroundColor: '#6654e8', alignItems: 'center', justifyContent: 'center' },
   primaryText: { color: 'white', fontWeight: '600', fontSize: 15 },
   secondary: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },

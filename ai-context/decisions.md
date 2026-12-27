@@ -1,5 +1,36 @@
 # Confirmed decisions
 
+- Expense search and filtering should stay simple and will not use AI or natural-language interpretation. The supported search fields, filters and interactions remain to be decided. This supersedes the AI search proposals in the historical DEV-V1 candidate register.
+- Expense filtering uses a yearly window. When filtering is active, the Expenses screen's monthly dropdown changes to a yearly dropdown, initially set to the year of the month being viewed. Clearing all filters restores the month and year selected before filtering began, even if the filtering year changed.
+- When filtering by multiple tags, an expense matches if it has any selected tag. When both tags and an amount condition are selected, an expense must satisfy both the tag and amount conditions.
+- Reopening the expense filter sheet shows the currently applied choices. Changes take effect only when Apply filters is tapped; Cancel discards changes made in the sheet and preserves the applied filters.
+- Clear all in the expense filter sheet clears the pending choices only. Apply filters commits the clearing and returns to monthly browsing; Cancel retains the previously applied filters.
+- The expense amount filter supports one comparison at a time: greater than, equal to, or less than. Greater than and less than are strict comparisons and exclude the entered amount itself.
+- The expense amount filter accepts whole numbers only; decimal input is not allowed. Validation for an incomplete amount condition remains open.
+- Keep applied expense filters and the selected filter year when navigating away and returning to Expenses. Reset them when the app is closed and reopened.
+
+- Backup planning: use a single text-based backup file in iCloud, automatically updated when the app opens or returns to the foreground and a backup is due. Offer weekly, two-week and monthly frequencies, plus Backup now. Include expenses, tags, recurring expenses and app settings. Restore replaces all current Savingsail data and warns before replacement if local data exists. Backup format and implementation remain to be agreed.
+- Automatic backup is off by default; the user turns it on and chooses a frequency.
+- If a scheduled backup cannot complete because iCloud is unavailable, retain the last successful backup and retry when the app next opens or returns to the foreground. Design updates to avoid replacing a valid backup with an incomplete file; verify the actual iCloud behavior during implementation.
+- Show the date and time of the last successful backup and whether a new backup is pending or failed on the Backup & Restore screen.
+- If no successful backup exists, show “No backup yet” instead of a date and time.
+- Backup now is available even when automatic backup is off. Savingsail manages the single backup in an app-managed iCloud container. After a failed attempt, retry using a fresh snapshot of current local data; clean up temporary files when safe and retain the last successful backup. The iCloud synchronization and replacement guarantees require verification.
+- Enabling automatic backup starts the first backup immediately.
+- Weekly backups are scheduled for Sunday; two-week backups are scheduled on Sundays every two weeks. Automatic backup must be enabled manually after restore. The user requested no additional app-level backup protection beyond iCloud's default protection; verify actual iCloud behavior and communicate it accurately.
+- Keep one uniquely named iCloud backup file per device, identifying its source; a device must not overwrite another device's backup. This supersedes the earlier single shared file proposal. Each device's own file is updated by its subsequent backups.
+- Restore presents available device backups for selection, showing the latest device name and backup time. Include a stable app-generated identifier where available to distinguish similarly named devices; identifier persistence after reinstall and device-name availability need technical verification. This supports manual transfer, not automatic synchronization.
+- Enabling automatic backup or changing its frequency starts a backup immediately, then follows the configured calendar schedule. Restore uses a clear professional replacement warning. Users cannot delete backup files in the app. Show a generic error when a listed backup is unavailable. The user wants an iCloud financial-data privacy disclosure; placement remains to be agreed.
+- For the two-week frequency, the first scheduled backup is the second Sunday after enabling or changing the frequency, followed by every other Sunday. The immediate backup is separate.
+- Turning on the backup toggle opens a bottom sheet with weekly, every two weeks and monthly choices. Choosing a frequency saves it, enables the toggle and starts the first backup. The user wants backup to continue after leaving the screen and a notification when it completes; iOS background execution and notification behavior require validation.
+- A manual Backup now does not reset or postpone the configured automatic backup schedule.
+- Automatic backups strictly follow the configured schedule; late or manual backups do not shift it. Backups due while the app is closed are attempted when it next opens or returns to the foreground. Monthly backups are due on the last day of each calendar month.
+- The user chose to restore the earlier Backup & Restore designs, including their bottom-sheet flow, in place of the newly proposed full-screen flow. Do not add a pre-restore safety backup. Do not prevent navigation away while backup or restore is in progress; the operation's behavior after leaving or interruption still needs technical validation.
+
+- The user accepted 20 default tags: Groceries; Dining & Drinks; Transport; Shopping; Clothing; Bills & Utilities; Rent & Housing; Home & Maintenance; Healthcare; Personal Care; Fitness & Sports; Entertainment; Subscriptions; Travel; Education; Family & Childcare; Pets; Gifts & Donations; Insurance; Taxes & Fees. They are seeded in new app databases and added once to existing app databases; developer test scenarios retain their own tags.
+- For AI tagging, prefer specific existing tags, use multiple tags when each adds clear meaning, avoid unsupported assumptions, and leave tags empty when uncertain. Respect user changes to the tag list. Suggestions remain subject to user review.
+
+- The navigation button leads to the Insights dashboard from Expenses, and to Expenses from the dashboard and More screens, including More destinations.
+
 - About displays the app version without a separate build number. The app version maps to a GitHub tag for the corresponding release.
 
 These decisions were recorded in the recovered readiness package; reconcile them with original source material if it becomes available.

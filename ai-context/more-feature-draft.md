@@ -2,6 +2,8 @@
 
 Status: **Grooming draft.** On 6 December the user specified that the feature covers the complete More section, including all six destinations and their functionality. Detailed behavior remains to be agreed. The user supplied annotated Penpot screenshots and confirmed the Tags plus button opens the Create tag flow.
 
+The user subsequently deferred Reports & Export to the backlog and requested that its More option be disabled.
+
 The user marked the Tags flow complete on 6 December. Individual device and failure-case checks were not specified.
 
 The user marked the About screen complete on 6 December. The version-to-GitHub-tag workflow remains to be established.
@@ -18,14 +20,16 @@ The user marked the About screen complete on 6 December. The version-to-GitHub-t
 | --- | --- | --- |
 | Tags | Display all tags with icons and colors. The plus button opens Create tag, using the supplied design with name, live preview, icon choice, background color and Create tag action. Duplicate names show an error, ignoring capitalization. The supplied design also shows tag details and editing. | Define remaining name validation, available icons and colors, edit behavior, and whether deletion is supported and how it affects expenses. |
 | Recurring expenses | Add and edit recurring rules with optional tags, eight intervals, pause/resume and automatic catch-up. See decisions log for scheduling. | Interactive device, accessibility and iPad verification; background generation is not part of the agreed implementation. |
-| Reports & Export | Display reports and exports. The design shows report periods of seven days, one month and one year. | Define report calculations, period boundaries, export formats and sharing. |
+| Reports & Export | Deferred to the backlog; the More option is disabled. The design shows report periods of seven days, one month and one year. | If prioritized later, define report calculations, period boundaries, export formats and sharing. |
 | Backup & Restore | Display backup and restore. The design shows Backup now, last backup and Restore backup. | Define location, format, protection, restoration and failure behavior before performing either operation. |
 | App Settings | Four persistent toggles control navigation labels, hide on scroll, idle animation and haptic feedback. See decisions log for defaults. | Verify controls, scrolling, animation, Reduce Motion and haptics on devices. |
 | About | Complete as marked by the user. Displays the app version and platform without a separate build number. | Establish the version-to-GitHub-tag workflow separately. |
 
+The user chose the earlier Penpot backup and restore flow over the proposed full-screen designs; the earlier boards were restored and the new boards removed. No pre-restore safety backup or navigation prevention was requested. The backup toggle belongs at the top; enabling it opens a frequency sheet, then starts a backup, with progress and completion sheets and a completion notification. The user wants backup to continue after leaving the screen; background execution and notification behavior require validation. Clarify which controls should be disabled when backup is off: disabling manual Backup now would conflict with the earlier decision to keep it available. Backup format and failure recovery require definition and validation before implementation.
+
 ## Acceptance checks for the proposed navigation
 
-1. More displays the six destinations and opens the selected destination. Each destination returns to More.
+1. More displays the six destinations and opens each enabled destination. Reports & Export is disabled. Each enabled destination returns to More.
 2. Tags shows all stored tags with their saved icon and color, including an appropriate empty state.
 3. The Tags plus control opens Create tag; the person can enter a name, choose an icon and background color, preview and create a tag, or cancel.
 4. Recurring expenses, Reports & Export, Backup & Restore and App Settings provide their complete functionality once the decisions above are resolved.

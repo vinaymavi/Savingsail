@@ -7,6 +7,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
+      "appleTeamId": "6J65NF7Y5Y",
       "bundleIdentifier": "dev.savingsail.feasibility",
       "infoPlist": {
         "NSMicrophoneUsageDescription": "Record a spoken expense for on-device transcription.",

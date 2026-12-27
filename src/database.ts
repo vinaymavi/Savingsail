@@ -1,6 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 import { defaultTags } from './defaultTags';
 import { seedInitialSettings } from './settings';
+import { initializeBackupConfiguration } from './backupConfiguration';
 
 export type Expense = {
   id: number;
@@ -109,6 +110,9 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
   await db.execAsync('CREATE INDEX IF NOT EXISTS expenses_date_idx ON expenses(date)');
 
   await db.withExclusiveTransactionAsync(async (transaction) => {
+    if (!db.databasePath.endsWith('/savingsail-test-data.db')) {
+      await initializeBackupConfiguration(transaction);
+    }
     const tagColumns = await transaction.getAllAsync<{ name: string }>('PRAGMA table_info(tags)');
     if (!tagColumns.some((column) => column.name === 'icon')) {
       await transaction.execAsync('ALTER TABLE tags ADD COLUMN icon TEXT');
@@ -123,6 +127,13 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
     if (!settingsSeeded) {
       await seedInitialSettings(transaction);
       await transaction.runAsync('INSERT INTO app_migrations (name) VALUES (?)', 'app-settings-v1');
+    }
+    const backupNotificationsSeeded = await transaction.getFirstAsync<{ name: string }>(
+      'SELECT name FROM app_migrations WHERE name = ?', 'backup-notifications-v1',
+    );
+    if (!backupNotificationsSeeded) {
+      await transaction.runAsync('INSERT OR IGNORE INTO app_settings (key, value) VALUES (?, ?)', 'backupNotificationsEnabled', 0);
+      await transaction.runAsync('INSERT INTO app_migrations (name) VALUES (?)', 'backup-notifications-v1');
     }
 
     const seeded = await transaction.getFirstAsync<{ name: string }>(
@@ -140,6 +151,27 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
         }
       }
       await transaction.runAsync('INSERT INTO app_migrations (name) VALUES (?)', 'default-tags-v1');
+    }
+
+    const expandedDefaults = await transaction.getFirstAsync<{ name: string }>(
+      'SELECT name FROM app_migrations WHERE name = ?', 'default-tags-v2',
+    );
+    if (!expandedDefaults) {
+      if (!db.databasePath.endsWith('/savingsail-test-data.db')) {
+        await transaction.runAsync(
+          `UPDATE tags SET name = ? WHERE id = ? AND name = ? COLLATE NOCASE
+           AND NOT EXISTS (SELECT 1 FROM tags WHERE name = ? COLLATE NOCASE)`,
+          'Dining & Drinks', 'default-dining', 'Dining', 'Dining & Drinks',
+        );
+        for (const tag of defaultTags) {
+          await transaction.runAsync(
+            `INSERT OR IGNORE INTO tags (id, name, icon, color)
+             SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM tags WHERE name = ? COLLATE NOCASE)`,
+            tag.id, tag.name, tag.icon, tag.color, tag.name,
+          );
+        }
+      }
+      await transaction.runAsync('INSERT INTO app_migrations (name) VALUES (?)', 'default-tags-v2');
     }
   });
 }

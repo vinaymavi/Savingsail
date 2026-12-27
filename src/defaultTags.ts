@@ -1,6 +1,6 @@
 export const defaultTags = [
   { id: 'default-groceries', name: 'Groceries', icon: 'basket', color: '#1C7C54' },
-  { id: 'default-dining', name: 'Dining', icon: 'fork.knife', color: '#C45A18' },
+  { id: 'default-dining', name: 'Dining & Drinks', icon: 'fork.knife', color: '#C45A18' },
   { id: 'default-transport', name: 'Transport', icon: 'car', color: '#2563A6' },
   { id: 'default-shopping', name: 'Shopping', icon: 'bag', color: '#B43E75' },
   { id: 'default-bills', name: 'Bills & Utilities', icon: 'bolt', color: '#A66A00' },
@@ -9,4 +9,14 @@ export const defaultTags = [
   { id: 'default-entertainment', name: 'Entertainment', icon: 'ticket', color: '#7050B5' },
   { id: 'default-subscriptions', name: 'Subscriptions', icon: 'arrow.triangle.2.circlepath', color: '#167C80' },
   { id: 'default-travel', name: 'Travel', icon: 'airplane', color: '#4D5CB5' },
+  { id: 'default-clothing', name: 'Clothing', icon: 'tshirt', color: '#B43E75' },
+  { id: 'default-home', name: 'Home & Maintenance', icon: 'wrench', color: '#805035' },
+  { id: 'default-personal-care', name: 'Personal Care', icon: 'sparkles', color: '#B43E75' },
+  { id: 'default-fitness', name: 'Fitness & Sports', icon: 'figure.run', color: '#1C7C54' },
+  { id: 'default-education', name: 'Education', icon: 'book', color: '#2563A6' },
+  { id: 'default-family', name: 'Family & Childcare', icon: 'heart', color: '#B83248' },
+  { id: 'default-pets', name: 'Pets', icon: 'pawprint', color: '#805035' },
+  { id: 'default-gifts', name: 'Gifts & Donations', icon: 'gift', color: '#7050B5' },
+  { id: 'default-insurance', name: 'Insurance', icon: 'shield', color: '#167C80' },
+  { id: 'default-taxes', name: 'Taxes & Fees', icon: 'doc.text', color: '#A66A00' },
 ] as const;
