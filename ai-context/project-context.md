@@ -1,5 +1,21 @@
 # Savingsail project context
 
+The user decided that expense search and filtering should stay simple and will not use AI or natural-language interpretation. Supported fields, filters and interactions remain to be defined; the historical DEV-V1 AI search proposals are superseded.
+
+The user chose a yearly window for expense filtering: the Expenses screen's monthly dropdown changes to a yearly dropdown when filtering is active, initially using the year of the month being viewed. Clearing all filters restores the month and year selected before filtering began, even if the filtering year changed.
+
+Expense filters match any selected tag; when a tag selection and an amount condition are both present, an expense must satisfy both.
+
+The expense filter sheet reopens with the currently applied choices. Apply filters commits changes; Cancel discards changes made in the sheet and preserves the applied filters.
+
+Clear all inside the expense filter sheet clears its pending choices; Apply commits that clearing, while Cancel preserves the previously applied filters.
+
+The expense amount filter allows one comparison at a time: greater than, equal to, or less than; greater than and less than exclude the entered amount itself.
+
+The amount entered for expense filtering must be a whole number; decimal input is not allowed. Handling an incomplete amount condition remains open.
+
+Applied expense filters and the selected filter year survive navigation away and back, but reset when the app is closed and reopened.
+
 The user marked the About screen complete on 6 December. A release tagging convention and automation remain separate open work.
 
 The user chose to show only the app version in About and map that version to a GitHub tag. The separate build row was removed. A release tagging convention and automation have not yet been established.

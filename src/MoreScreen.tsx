@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewProps } from 'react-native';
 import { SymbolView } from 'expo-symbols';
+import Svg, { Path } from 'react-native-svg';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { readTags, type Tag } from './database';
 import { tagAppearance } from './expenseIcons';
 import RecurringExpenses from './RecurringExpenses';
+import BackupScreen from './BackupScreen';
 import Toggle from './components/Toggle';
 import type { AppSettings } from './settings';
 
@@ -18,6 +20,7 @@ type Props = {
   navigationScrollProps: Pick<ScrollViewProps, 'onScroll' | 'onScrollBeginDrag' | 'onScrollEndDrag' | 'scrollEventThrottle'>;
   onDeveloperOptions(): void;
   onRecurringChanged(): void;
+  onBackupRestored(): Promise<void>;
   onCreateTag(): void;
   onEditTag(tag: Tag): void;
 };
@@ -53,7 +56,7 @@ function InformationRow({ title, detail, value, showChevron = false }: {
   );
 }
 
-export default function MoreScreen({ database, revision, onDeveloperOptions, onCreateTag, onEditTag, onRecurringChanged, settings, settingsDisabled, settingsError, onSettingChange, navigationScrollProps }: Props) {
+export default function MoreScreen({ database, revision, onDeveloperOptions, onCreateTag, onEditTag, onRecurringChanged, onBackupRestored, settings, settingsDisabled, settingsError, onSettingChange, navigationScrollProps }: Props) {
   const [page, setPage] = useState<Page>('more');
   const [tags, setTags] = useState<Tag[]>([]);
   const [loading, setLoading] = useState(false);
@@ -78,7 +81,7 @@ export default function MoreScreen({ database, revision, onDeveloperOptions, onC
     const destinations = [
       { label: 'Tags', page: 'tags' as const },
       { label: 'Recurring expenses', page: 'recurring' as const },
-      { label: 'Reports & Export', page: 'reports' as const },
+      { label: 'Reports & Export', page: null },
       { label: 'Backup & Restore', page: 'backup' as const },
       { label: 'App Settings', page: 'settings' as const },
       { label: 'About', page: 'about' as const },
@@ -94,7 +97,7 @@ export default function MoreScreen({ database, revision, onDeveloperOptions, onC
               accessibilityState={{ disabled: !destination.page }}
               disabled={!destination.page}
               onPress={() => destination.page && setPage(destination.page)}
-              style={styles.row}
+              style={[styles.row, !destination.page && { opacity: 0.45 }]}
             >
               <Text style={styles.label}>{destination.label}</Text>
               <Text style={styles.chevron}>›</Text>
@@ -120,7 +123,9 @@ export default function MoreScreen({ database, revision, onDeveloperOptions, onC
       <View style={styles.header}>
         <Pressable accessibilityRole="button" accessibilityLabel="Back to More" onPress={() => setPage('more')} style={styles.back}>
           <View style={styles.backCircle}>
-            <Text style={styles.backChevron}>‹</Text>
+            <Svg width={24} height={24} viewBox="0 0 24 24">
+              <Path d="M15 5L8 12L15 19" fill="none" stroke="#6654e8" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+            </Svg>
           </View>
         </Pressable>
         <View style={styles.titleRow}>
@@ -134,7 +139,9 @@ export default function MoreScreen({ database, revision, onDeveloperOptions, onC
               onPress={onCreateTag}
               style={styles.add}
             >
-              <Text style={styles.addText}>+</Text>
+              <Svg width={24} height={24} viewBox="0 0 24 24">
+                <Path d="M12 5V19M5 12H19" fill="none" stroke="#6654e8" strokeWidth={2.5} strokeLinecap="round" />
+              </Svg>
             </Pressable>
           )}
         </View>
@@ -171,11 +178,7 @@ export default function MoreScreen({ database, revision, onDeveloperOptions, onC
           <InformationRow title="Last 1 year" showChevron />
         </View>
       ) : page === 'backup' ? (
-        <View style={styles.rows}>
-          <InformationRow title="Backup now" showChevron />
-          <InformationRow title="Last backup" detail="Backup status unavailable" />
-          <InformationRow title="Restore backup" showChevron />
-        </View>
+        __DEV__ ? <BackupScreen database={database} hapticFeedbackEnabled={settings.hapticFeedbackEnabled} onRestored={onBackupRestored} /> : <Text style={styles.description}>Backup and restore are not available yet.</Text>
       ) : page === 'settings' ? (
         <View style={styles.rows}>
           <Text style={styles.sectionTitle}>Navigation</Text>
@@ -184,6 +187,7 @@ export default function MoreScreen({ database, revision, onDeveloperOptions, onC
             ['Hide navigation on scroll', 'hideNavigationOnScroll'],
             ['Idle animation', 'idleAnimationEnabled'],
             ['Haptic feedback', 'hapticFeedbackEnabled'],
+            ['Backup notifications', 'backupNotificationsEnabled'],
           ] as const).map(([label, key]) => (
             <View key={key} style={styles.row}>
               <Text style={[styles.label, styles.settingLabel]}>{label}</Text>
@@ -210,12 +214,10 @@ const styles = StyleSheet.create({
   header: { marginBottom: 24 },
   back: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
   backCircle: { width: 40, height: 40, borderRadius: 20, backgroundColor: '#e9e7ff', alignItems: 'center', justifyContent: 'center' },
-  backChevron: { color: '#6654e8', fontSize: 32, lineHeight: 36 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   action: { color: '#6654e8', fontSize: 14, fontWeight: '600' },
   headerTitle: { color: '#22205c', fontSize: 32, fontWeight: '700', flex: 1 },
   add: { width: 44, height: 44, borderRadius: 12, backgroundColor: '#e9e7ff', alignItems: 'center', justifyContent: 'center' },
-  addText: { color: '#6654e8', fontSize: 25 },
   rows: { gap: 12 },
   row: { minHeight: 56, paddingHorizontal: 16, borderRadius: 12, borderWidth: 1, borderColor: '#d9dcef', backgroundColor: '#f8faff', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   tagInfo: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },

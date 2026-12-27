@@ -4,6 +4,7 @@ import Foundation
 import FoundationModels
 import Speech
 import UIKit
+import UserNotifications
 
 @available(iOS 26.0, *)
 @Generable
@@ -42,6 +43,35 @@ public class LocalIntelligenceModule: Module {
   public func definition() -> ModuleDefinition {
     Name("LocalIntelligence")
     Events("onTranscript", "onSpeechError", "onSpeechEnd", "onAudioInput", "onAudioSignal")
+
+    AsyncFunction("stageMockBackup") { (json: String) throws -> String in
+      try BackupMockFiles.stage(json)
+    }
+
+    AsyncFunction("uploadMockBackup") { (path: String) throws in
+      try BackupMockFiles.upload(path)
+    }
+
+    AsyncFunction("removeMockBackupStage") { (path: String) throws in
+      try BackupMockFiles.removeStage(path)
+    }
+
+    AsyncFunction("readMockBackup") { () throws -> String? in
+      try BackupMockFiles.read()
+    }
+
+    AsyncFunction("requestBackupNotifications") { () async throws -> Bool in
+      try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+    }
+
+    AsyncFunction("notifyBackupComplete") { () async throws in
+      let content = UNMutableNotificationContent()
+      content.title = "Savingsail mock backup complete"
+      content.body = "The mock backup was saved on this device, not in iCloud."
+      content.sound = .default
+      let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+      try await UNUserNotificationCenter.current().add(request)
+    }
 
     AsyncFunction("availableSymbols") { (names: [String]) -> [String] in
       names.filter { UIImage(systemName: $0) != nil }

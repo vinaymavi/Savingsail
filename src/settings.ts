@@ -5,6 +5,7 @@ export type AppSettings = {
   hideNavigationOnScroll: boolean;
   idleAnimationEnabled: boolean;
   hapticFeedbackEnabled: boolean;
+  backupNotificationsEnabled: boolean;
 };
 
 export const defaultSettings: AppSettings = {
@@ -12,6 +13,7 @@ export const defaultSettings: AppSettings = {
   hideNavigationOnScroll: true,
   idleAnimationEnabled: true,
   hapticFeedbackEnabled: true,
+  backupNotificationsEnabled: false,
 };
 
 // This list is the initial database migration; future settings need a new migration.
@@ -45,6 +47,7 @@ export async function readSettings(database: SQLiteDatabase): Promise<AppSetting
     hideNavigationOnScroll: readBoolean('hideNavigationOnScroll'),
     idleAnimationEnabled: readBoolean('idleAnimationEnabled'),
     hapticFeedbackEnabled: readBoolean('hapticFeedbackEnabled'),
+    backupNotificationsEnabled: readBoolean('backupNotificationsEnabled'),
   };
 }
 
