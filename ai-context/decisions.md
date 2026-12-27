@@ -1,5 +1,7 @@
 # Confirmed decisions
 
+- About displays the app version without a separate build number. The app version maps to a GitHub tag for the corresponding release.
+
 These decisions were recorded in the recovered readiness package; reconcile them with original source material if it becomes available.
 
 - Savingsail is for individual expense management on iPhone and iPad. AI must run locally; server-based AI and cloud AI fallback are not allowed.
@@ -32,3 +34,11 @@ These decisions were recorded in the recovered readiness package; reconcile them
 - AI should provide its best guess for uncertain extracted details; the person reviews the details before submitting.
 - React Native, Expo and TypeScript are the chosen direction for feasibility testing; final stack selection depends on the results.
 - The user has an iPhone 15 Pro running iOS 27.2.1 for physical-device testing. The iPad model and OS remain unconfirmed.
+
+- Recurring expenses are generated automatically when the app opens or returns to the foreground; missed occurrences are caught up on their scheduled dates. Pause skips paused dates; resume starts at the next boundary. Edits affect future expenses after due occurrences are processed. Weekly intervals start next Monday; monthly intervals, including every 12 months, start on the first of next month. Thereafter they repeat at the selected interval. Supported intervals are 1, 2 or 3 weeks and 1, 2, 3, 6 or 12 months.
+
+- Deleting a recurring expense keeps all expenses already created by the rule. Due occurrences are processed before deletion; no future occurrences are generated.
+
+- App settings use boolean toggles. The user confirmed defaults: navigation labels off; hide navigation on scroll, idle animation and haptic feedback on. Settings are saved locally and system Reduce Motion takes precedence.
+
+- App setting defaults are inserted once during database initialization. A one-time migration fills missing settings in existing installations without overwriting saved choices. Later launches read stored values, falling back to the code default for a missing row. A toggle inserts a missing row or updates an existing row with the user-selected value. New settings require a separate migration.

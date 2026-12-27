@@ -1,5 +1,4 @@
 import { requireNativeModule } from 'expo';
-import { Host, Icon as NativeIcon } from '@expo/ui';
 import { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -7,7 +6,6 @@ import {
   Animated,
   Keyboard,
   PanResponder,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,10 +14,9 @@ import {
   View,
 } from 'react-native';
 import type { SQLiteDatabase } from 'expo-sqlite';
-import Svg, { Path } from 'react-native-svg';
 import { readTags, saveExpenses, Tag, validateExpense } from './database';
 import BottomSheet from './components/BottomSheet';
-import { tagAppearance } from './expenseIcons';
+import TagPicker, { TagChip, SelectedTagChips } from './components/TagPicker';
 
 type Draft = {
   amount: string;
@@ -80,26 +77,6 @@ function amountInPaise(amount: string): bigint | null {
   return BigInt(whole) * BigInt(100) + BigInt(fraction.padEnd(2, '0'));
 }
 
-function ExpenseTagChip({ tag }: { tag: Tag }) {
-  const appearance = tagAppearance(tag);
-
-  return (
-    <View style={[styles.tagChip, { backgroundColor: appearance.background }]}>
-      {Platform.OS === 'ios' && (
-        <Host style={styles.tagChipIcon}>
-          <NativeIcon
-            name={appearance.icon}
-            size={18}
-            color={appearance.color}
-            style={styles.tagChipIcon}
-          />
-        </Host>
-      )}
-      <Text style={[styles.tagText, { color: appearance.color }]}>{tag.name}</Text>
-    </View>
-  );
-}
-
 export default function ExpenseEntry({
   db,
   savedExpense,
@@ -124,11 +101,6 @@ export default function ExpenseEntry({
   const [editing, setEditing] = useState<number | null>(null);
   const [manual, setManual] = useState(Boolean(savedExpense));
   const [tags, setTags] = useState<Tag[]>([]);
-  const [pendingTagIds, setPendingTagIds] = useState<string[]>([]);
-  const [tagSearch, setTagSearch] = useState('');
-  const matchingTags = tags.filter((tag) =>
-    tag.name.toLocaleLowerCase().includes(tagSearch.trim().toLocaleLowerCase()),
-  );
   const selectedTags = tags.filter((tag) => draft.tagIds.includes(tag.id));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -352,15 +324,7 @@ export default function ExpenseEntry({
 
   function openTagSelection() {
     Keyboard.dismiss();
-    setPendingTagIds([...draft.tagIds]);
-    setTagSearch('');
     setPage('selectTags');
-  }
-
-  function applyTagSelection() {
-    Keyboard.dismiss();
-    setDraft((previous) => ({ ...previous, tagIds: pendingTagIds }));
-    setPage('edit');
   }
 
   function chooseDate(date: string) {
@@ -470,7 +434,7 @@ export default function ExpenseEntry({
                 <Text style={styles.link}>Cancel</Text>
               </Pressable>
               <Text style={styles.title}>
-                {page === 'review' ? 'Review expenses' : page === 'dateOptions' ? 'Expense date' : page === 'calendar' ? 'Choose date' : page === 'edit' && (editing !== null || savedExpense) ? 'Edit expense' : 'Add expense'}
+                {page === 'review' ? 'Review expenses' : page === 'dateOptions' ? 'Expense date' : page === 'calendar' ? 'Choose date' : (page === 'edit' || page === 'selectTags') && (editing !== null || savedExpense) ? 'Edit expense' : 'Add expense'}
               </Text>
               <View style={{ width: 45 }} />
             </View>
@@ -551,7 +515,7 @@ export default function ExpenseEntry({
                       <View style={styles.reviewMeta}>
                         <Text style={styles.reviewDate}>{relativeDate(item.date)}</Text>
                         {tags.filter((tag) => item.tagIds.includes(tag.id)).map((tag) => (
-                          <ExpenseTagChip key={tag.id} tag={tag} />
+                          <TagChip key={tag.id} tag={tag} />
                         ))}
                       </View>
                       <View style={styles.row}>
@@ -628,16 +592,7 @@ export default function ExpenseEntry({
                     {selectedTags.length === 0 ? (
                       <Text style={styles.dateValue}>None</Text>
                     ) : (
-                      <View style={styles.selectedTagsRow}>
-                        {selectedTags.slice(0, 3).map((tag) => (
-                          <ExpenseTagChip key={tag.id} tag={tag} />
-                        ))}
-                        {selectedTags.length > 3 && (
-                          <View style={styles.tagOverflowChip}>
-                            <Text style={styles.tagOverflowText}>+{selectedTags.length - 3}</Text>
-                          </View>
-                        )}
-                      </View>
+                      <SelectedTagChips tags={selectedTags} />
                     )}
                   </Pressable>
                   <Pressable
@@ -709,90 +664,15 @@ export default function ExpenseEntry({
             )}
           </Animated.View>
           {page === 'selectTags' && (
-            <BottomSheet
-              visible
-              inline
-              initialHeightRatio={0.5}
-              closeLabel="Close tag selection"
-              onClose={() => { Keyboard.dismiss(); setPage('edit'); }}
-            >
-              <View style={styles.tagSelectionHeader}>
-                <Pressable accessibilityRole="button" style={styles.tagHeaderAction} onPress={() => { Keyboard.dismiss(); setPage('edit'); }}>
-                  <Text style={styles.link}>Cancel</Text>
-                </Pressable>
-                <Text style={[styles.title, styles.tagHeaderTitle]}>Select tags</Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Done, ${pendingTagIds.length} tags selected`}
-                  onPress={applyTagSelection}
-                  style={[styles.tagHeaderAction, styles.tagHeaderDone]}
-                >
-                  <Text style={styles.link}>Done ({pendingTagIds.length})</Text>
-                </Pressable>
-              </View>
-              {tags.length > 8 && (
-                <TextInput
-                  accessibilityLabel="Search tags"
-                  placeholder="Search tags"
-                  placeholderTextColor="#66667a"
-                  value={tagSearch}
-                  onChangeText={setTagSearch}
-                  autoCorrect={false}
-                  style={[styles.field, styles.tagSearch]}
-                />
-              )}
-              <ScrollView style={styles.tagSelectionList} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
-                  {tags.length === 0 && (
-                    <Text style={styles.hint}>No tags available.</Text>
-                  )}
-                  {tags.length > 0 && matchingTags.length === 0 && (
-                    <Text style={styles.hint}>No matching tags.</Text>
-                  )}
-                  {matchingTags.map((tag) => {
-                    const selected = pendingTagIds.includes(tag.id);
-                    const appearance = tagAppearance(tag);
-                    return (
-                      <Pressable
-                        key={tag.id}
-                        accessibilityRole="checkbox"
-                        accessibilityState={{ checked: selected }}
-                        accessibilityLabel={tag.name}
-                        style={styles.tagOption}
-                        onPress={() => setPendingTagIds((previous) => selected
-                          ? previous.filter((id) => id !== tag.id)
-                          : [...previous, tag.id])}
-                      >
-                        <View style={[styles.tagOptionIcon, { backgroundColor: appearance.background }]}>
-                          {Platform.OS === 'ios' && (
-                            <Host style={styles.tagIconHost}>
-                              <NativeIcon name={appearance.icon} size={16} color={appearance.color} style={styles.tagIconHost} />
-                            </Host>
-                          )}
-                        </View>
-                        <Text style={styles.tagOptionName}>{tag.name}</Text>
-                        <View
-                          accessibilityElementsHidden
-                          importantForAccessibility="no"
-                          style={[styles.tagCheckbox, selected && styles.tagCheckboxChecked]}
-                        >
-                          {selected && (
-                            <Svg width={20} height={20} viewBox="0 0 20 20">
-                              <Path
-                                d="M4 10.5l4 4L16 5.5"
-                                fill="none"
-                                stroke="#FFFFFF"
-                                strokeWidth={2}
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                              />
-                            </Svg>
-                          )}
-                        </View>
-                      </Pressable>
-                    );
-                  })}
-              </ScrollView>
-            </BottomSheet>
+            <TagPicker
+              tags={tags}
+              selectedIds={draft.tagIds}
+              onCancel={() => setPage('edit')}
+              onApply={(tagIds) => {
+                setDraft((previous) => ({ ...previous, tagIds }));
+                setPage('edit');
+              }}
+            />
           )}
         </View>
     </BottomSheet>
@@ -884,71 +764,7 @@ const styles = StyleSheet.create({
   reviewAmount: { color: '#22205c', fontSize: 16, fontWeight: '600' },
   reviewMeta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 6 },
   reviewDate: { color: '#66667a', fontSize: 13 },
-  tagChip: {
-    minHeight: 36,
-    borderRadius: 18,
-    paddingHorizontal: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  tagText: { color: '#6654e8', fontSize: 14 },
-  tagChipIcon: { width: 20, height: 20 },
   selectedTagsField: { minHeight: 52, justifyContent: 'center' },
-  selectedTagsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
-  tagOverflowChip: {
-    minWidth: 36,
-    minHeight: 36,
-    paddingHorizontal: 5,
-    borderRadius: 18,
-    backgroundColor: '#e9e7ff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tagOverflowText: { color: '#4d3aaa', fontSize: 11, fontWeight: '600' },
-  tagOption: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 10,
-    marginBottom: 6,
-    borderRadius: 10,
-    backgroundColor: '#f0f2fa',
-  },
-  tagSearch: { marginBottom: 12 },
-  tagSelectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  tagSelectionList: { flex: 1 },
-  tagHeaderAction: { minWidth: 80 },
-  tagHeaderTitle: { flex: 1, textAlign: 'center' },
-  tagHeaderDone: { alignItems: 'flex-end' },
-  tagOptionIcon: {
-    width: 28,
-    height: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 7,
-  },
-  tagIconHost: { width: 20, height: 20 },
-  tagOptionName: { flex: 1, color: '#22205c', fontSize: 15 },
-  tagCheckbox: {
-    width: 28,
-    height: 28,
-    borderWidth: 1,
-    borderColor: '#66667a',
-    borderRadius: 6,
-    backgroundColor: '#ffffff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tagCheckboxChecked: {
-    borderColor: '#6654e8',
-    backgroundColor: '#6654e8',
-  },
   reviewFooter: { borderTopWidth: 1, borderTopColor: '#e0dfeb', paddingTop: 12, marginTop: 12 },
   dateValue: { color: '#22205c', fontSize: 16 },
   calendarHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },

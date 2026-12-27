@@ -1,14 +1,23 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewProps } from 'react-native';
 import { SymbolView } from 'expo-symbols';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { readTags, type Tag } from './database';
 import { tagAppearance } from './expenseIcons';
+import RecurringExpenses from './RecurringExpenses';
+import Toggle from './components/Toggle';
+import type { AppSettings } from './settings';
 
 type Props = {
   database: SQLiteDatabase | null;
   revision: number;
+  settings: AppSettings;
+  settingsDisabled: boolean;
+  settingsError: string;
+  onSettingChange(key: keyof AppSettings, value: boolean): void;
+  navigationScrollProps: Pick<ScrollViewProps, 'onScroll' | 'onScrollBeginDrag' | 'onScrollEndDrag' | 'scrollEventThrottle'>;
   onDeveloperOptions(): void;
+  onRecurringChanged(): void;
   onCreateTag(): void;
   onEditTag(tag: Tag): void;
 };
@@ -44,7 +53,7 @@ function InformationRow({ title, detail, value, showChevron = false }: {
   );
 }
 
-export default function MoreScreen({ database, revision, onDeveloperOptions, onCreateTag, onEditTag }: Props) {
+export default function MoreScreen({ database, revision, onDeveloperOptions, onCreateTag, onEditTag, onRecurringChanged, settings, settingsDisabled, settingsError, onSettingChange, navigationScrollProps }: Props) {
   const [page, setPage] = useState<Page>('more');
   const [tags, setTags] = useState<Tag[]>([]);
   const [loading, setLoading] = useState(false);
@@ -75,7 +84,7 @@ export default function MoreScreen({ database, revision, onDeveloperOptions, onC
       { label: 'About', page: 'about' as const },
     ];
     return (
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} {...navigationScrollProps}>
         <Text accessibilityRole="header" style={styles.title}>More</Text>
         <View style={styles.rows}>
           {destinations.map((destination) => (
@@ -102,8 +111,12 @@ export default function MoreScreen({ database, revision, onDeveloperOptions, onC
     );
   }
 
+  if (page === 'recurring') {
+    return <RecurringExpenses database={database} revision={revision} onBack={() => setPage('more')} onChanged={onRecurringChanged} navigationScrollProps={navigationScrollProps} />;
+  }
+
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView contentContainerStyle={styles.content} {...navigationScrollProps}>
       <View style={styles.header}>
         <Pressable accessibilityRole="button" onPress={() => setPage('more')} style={styles.back}>
           <Text style={styles.action}>‹ More</Text>
@@ -111,12 +124,10 @@ export default function MoreScreen({ database, revision, onDeveloperOptions, onC
         <Text accessibilityRole="header" style={styles.headerTitle}>
           {pageTitles[page]}
         </Text>
-        {(page === 'tags' || page === 'recurring') && (
+        {page === 'tags' && (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={page === 'tags' ? 'Create tag' : 'Create recurring expense'}
-          accessibilityState={{ disabled: page === 'recurring' }}
-          disabled={page === 'recurring'}
+          accessibilityLabel="Create tag"
           onPress={onCreateTag}
           style={styles.add}
         >
@@ -124,12 +135,7 @@ export default function MoreScreen({ database, revision, onDeveloperOptions, onC
         </Pressable>
         )}
       </View>
-      {page === 'recurring' ? (
-        <View>
-          <Text style={styles.description}>Keep track of your recurring expenses.</Text>
-          <Text style={styles.empty}>Recurring expenses are not available yet.</Text>
-        </View>
-      ) : page === 'tags' ? (
+      {page === 'tags' ? (
         <View style={styles.rows}>
           {!database || loading ? <ActivityIndicator accessibilityLabel="Loading tags" /> : null}
           {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
@@ -169,17 +175,24 @@ export default function MoreScreen({ database, revision, onDeveloperOptions, onC
       ) : page === 'settings' ? (
         <View style={styles.rows}>
           <Text style={styles.sectionTitle}>Navigation</Text>
-          <InformationRow title="Navigation labels" showChevron />
-          <InformationRow title="Hide navigation on scroll" showChevron />
-          <InformationRow title="Idle animation" showChevron />
-          <InformationRow title="Haptic feedback" showChevron />
+          {([
+            ['Navigation labels', 'showNavigationLabels'],
+            ['Hide navigation on scroll', 'hideNavigationOnScroll'],
+            ['Idle animation', 'idleAnimationEnabled'],
+            ['Haptic feedback', 'hapticFeedbackEnabled'],
+          ] as const).map(([label, key]) => (
+            <View key={key} style={styles.row}>
+              <Text style={[styles.label, styles.settingLabel]}>{label}</Text>
+              <Toggle label={label} value={settings[key]} disabled={settingsDisabled} onChange={(value) => onSettingChange(key, value)} />
+            </View>
+          ))}
+          {!!settingsError && <Text accessibilityRole="alert" style={styles.error}>{settingsError}</Text>}
         </View>
       ) : (
         <View style={styles.rows}>
           <Text style={styles.sectionTitle}>Expense Manager</Text>
           <Text style={styles.description}>Your personal AI financial companion</Text>
           <InformationRow title="App version" value={appVersion} />
-          <InformationRow title="Build" value="Unavailable" />
           <InformationRow title="Platform" value={Platform.OS === 'ios' ? 'iOS' : Platform.OS} />
         </View>
       )}
@@ -202,6 +215,7 @@ const styles = StyleSheet.create({
   icon: { width: 36, height: 36, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   symbol: { width: 22, height: 22 },
   label: { color: '#22205c', fontSize: 15, fontWeight: '600' },
+  settingLabel: { flex: 1, paddingVertical: 12, paddingRight: 8 },
   chevron: { color: '#6654e8', fontSize: 25 },
   description: { color: '#66667a', fontSize: 14, marginBottom: 16 },
   empty: { color: '#66667a', fontSize: 15 },

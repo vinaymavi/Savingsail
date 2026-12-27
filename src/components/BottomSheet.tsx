@@ -42,6 +42,7 @@ export default function BottomSheet({
   const [reduceMotion, setReduceMotion] = useState(false);
   const [collapsedHeight, setCollapsedHeight] = useState(0);
   const [expanded, setExpanded] = useState(false);
+  const [availableHeight, setAvailableHeight] = useState(0);
   const { height: windowHeight } = useWindowDimensions();
   const reduceMotionRef = useRef(false);
   const translation = useRef(new Animated.Value(0)).current;
@@ -156,6 +157,7 @@ export default function BottomSheet({
       }}
       style={[
         styles.surface,
+        availableHeight > 0 && { maxHeight: Math.min(windowHeight * 0.9, availableHeight * 0.95) },
         style,
         initialHeightRatio !== undefined && collapsedHeight === 0 && {
           height: Math.min(windowHeight * 0.9, windowHeight * initialHeightRatio),
@@ -190,7 +192,15 @@ export default function BottomSheet({
           accessibilityLabel={closeLabel}
           onPress={onClose}
         />
-        {surface}
+        {customSurface ? surface : (
+          <View
+            style={styles.surfaceContainer}
+            pointerEvents="box-none"
+            onLayout={(event) => setAvailableHeight(event.nativeEvent.layout.height)}
+          >
+            {surface}
+          </View>
+        )}
       </KeyboardAvoidingView>
   );
 
@@ -220,7 +230,9 @@ const styles = StyleSheet.create({
     left: 0,
     backgroundColor: 'rgba(0, 0, 0, 0.4)',
   },
+  surfaceContainer: { flex: 1, justifyContent: 'flex-end' },
   surface: {
+    flexShrink: 1,
     maxHeight: '90%',
     backgroundColor: '#fff',
     borderTopLeftRadius: 24,

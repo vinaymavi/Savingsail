@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 
-export default function SwipeExpense({ children, onEdit, onDelete, open, hint, onOpenChange }: {
+export default function SwipeExpense({ children, onEdit, onDelete, open, hint, onOpenChange, itemLabel = 'expense' }: {
   children: React.ReactNode;
+  itemLabel?: string;
   open: boolean;
   hint: boolean;
   onOpenChange(open: boolean): void;
@@ -39,11 +40,11 @@ export default function SwipeExpense({ children, onEdit, onDelete, open, hint, o
 
   return (
     <View style={styles.container}>
-      <Pressable accessibilityElementsHidden={!open} importantForAccessibility={open ? 'auto' : 'no-hide-descendants'} accessibilityRole="button" accessibilityLabel="Delete expense" onPress={onDelete} style={styles.delete}>
+      <Pressable accessibilityElementsHidden={!open} importantForAccessibility={open ? 'auto' : 'no-hide-descendants'} accessibilityRole="button" accessibilityLabel={`Delete ${itemLabel}`} onPress={onDelete} style={styles.delete}>
         <Text style={styles.deleteText}>Delete</Text>
       </Pressable>
       <Animated.View style={{ transform: [{ translateX: offset }], backgroundColor: 'white' }} {...pan.panHandlers}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Edit expense" accessibilityActions={[{ name: 'delete', label: 'Delete expense' }]}
+        <Pressable accessibilityRole="button" accessibilityLabel={`Edit ${itemLabel}`} accessibilityActions={[{ name: 'delete', label: `Delete ${itemLabel}` }]}
           onAccessibilityAction={(event) => { if (event.nativeEvent.actionName === 'delete') onDelete(); }}
           onPress={() => { if (open) onOpenChange(false); else onEdit(); }}>
           {children}

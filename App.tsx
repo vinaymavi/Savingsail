@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
+  AppState,
   ActivityIndicator,
   FlatList,
   Animated,
@@ -11,6 +12,8 @@ import {
   StyleSheet,
   Text,
   View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Haptics from 'expo-haptics';
@@ -34,6 +37,8 @@ import InsightsScreen from './src/InsightsScreen';
 import BottomSheet from './src/components/BottomSheet';
 import SwipeExpense from './src/components/SwipeExpense';
 import { tagAppearance } from './src/expenseIcons';
+import { processRecurring } from './src/recurring';
+import { defaultSettings, readSettings, saveSetting, type AppSettings } from './src/settings';
 
 const artwork = {
   more: require('./assets/figma/more.svg'),
@@ -111,6 +116,16 @@ const monthNames = Array.from({ length: 12 }, (_, i) =>
 
 export default function App() {
   const plusScale = useRef(new Animated.Value(1)).current;
+  const idleScale = useRef(new Animated.Value(1)).current;
+  const [appActive, setAppActive] = useState(AppState.currentState === 'active');
+  const [scrolling, setScrolling] = useState(false);
+  const [navHidden, setNavHidden] = useState(false);
+  const scrollStart = useRef<number | null>(null);
+  const [settingsDb, setSettingsDb] = useState<SQLiteDatabase | null>(null);
+  const [settings, setSettings] = useState<AppSettings>(defaultSettings);
+  const [settingsReady, setSettingsReady] = useState(false);
+  const [settingsBusy, setSettingsBusy] = useState(false);
+  const [settingsError, setSettingsError] = useState('');
   const [plusPressed, setPlusPressed] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
 
@@ -122,6 +137,61 @@ export default function App() {
     );
     return () => subscription.remove();
   }, []);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => setAppActive(state === 'active'));
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!settings.idleAnimationEnabled || reduceMotion || !appActive || scrolling) {
+      idleScale.stopAnimation();
+      idleScale.setValue(1);
+      return;
+    }
+    const animation = Animated.loop(Animated.sequence([
+      Animated.timing(idleScale, { toValue: 1.035, duration: 1800, useNativeDriver: true }),
+      Animated.timing(idleScale, { toValue: 1, duration: 1800, useNativeDriver: true }),
+    ]));
+    animation.start();
+    return () => { animation.stop(); idleScale.setValue(1); };
+  }, [appActive, idleScale, reduceMotion, scrolling, settings.idleAnimationEnabled]);
+
+  const navigationScrollProps = useMemo(() => ({
+    onScrollBeginDrag: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      scrollStart.current = event.nativeEvent.contentOffset.y;
+      setScrolling(true);
+    },
+    onScroll: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+      if (scrollStart.current === null || !settings.hideNavigationOnScroll) return;
+      const offset = event.nativeEvent.contentOffset.y;
+      const delta = offset - scrollStart.current;
+      if (offset <= 0 || delta < -14) {
+        setNavHidden(false);
+        scrollStart.current = offset;
+      } else if (delta > 14) {
+        setNavHidden(true);
+        scrollStart.current = offset;
+      }
+    },
+    onScrollEndDrag: () => { scrollStart.current = null; setScrolling(false); },
+    scrollEventThrottle: 16,
+  }), [settings.hideNavigationOnScroll]);
+
+  async function updateSetting(key: keyof AppSettings, value: boolean) {
+    if (!settingsDb || settingsBusy) return;
+    setSettingsBusy(true);
+    setSettingsError('');
+    try {
+      await saveSetting(settingsDb, key, value);
+      setSettings((current) => ({ ...current, [key]: value }));
+      if (key === 'hideNavigationOnScroll' && !value) setNavHidden(false);
+    } catch {
+      setSettingsError('Could not save setting. Please try again.');
+    } finally {
+      setSettingsBusy(false);
+    }
+  }
 
   const animatePlus = (toValue: number) => {
     if (reduceMotion) {
@@ -163,6 +233,7 @@ export default function App() {
   const [hasAny, setHasAny] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [recurringError, setRecurringError] = useState('');
   const monthKey = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, '0')}`;
   const monthLabel = month.toLocaleString('en', {
     month: 'long',
@@ -213,6 +284,50 @@ export default function App() {
     if (swipeHintTimer.current) clearTimeout(swipeHintTimer.current);
   }, []);
 
+  useEffect(() => {
+    if (!db) return;
+    const database = db;
+    let active = true;
+    let running = false;
+    let queued = false;
+
+    async function processDue() {
+      if (running) {
+        queued = true;
+        return;
+      }
+      running = true;
+      do {
+        queued = false;
+        try {
+          const created = await processRecurring(database);
+          if (active) {
+            setRecurringError('');
+            if (created) setRevision((value) => value + 1);
+          }
+        } catch {
+          if (active) setRecurringError('Could not create due recurring expenses. Reopen the app to retry.');
+        }
+      } while (queued && active);
+      running = false;
+    }
+
+    void processDue();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void processDue();
+    });
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, [db]);
+
+  useEffect(() => {
+    setNavHidden(false);
+    scrollStart.current = null;
+    setScrolling(false);
+  }, [showInsights, showMore]);
+
   async function selectDatabase(useTestDatabase: boolean) {
     const nextDatabase = useTestDatabase
       ? await openDeveloperTestDatabase()
@@ -231,7 +346,16 @@ export default function App() {
     openDatabase()
       .then(async (database) => {
         await initializeDatabase(database);
-        if (active) setDb(database);
+        if (active) {
+          setDb(database);
+          setSettingsDb(database);
+        }
+        try {
+          const savedSettings = await readSettings(database);
+          if (active) { setSettings(savedSettings); setSettingsReady(true); }
+        } catch {
+          if (active) setSettingsError('Could not load settings. Restart the app to try again.');
+        }
       })
       .catch(() => {
         if (active) {
@@ -412,6 +536,20 @@ export default function App() {
     [expenses, firstUse, loading, error, month, monthLabel, openExpenseId, hintExpenseId],
   );
 
+  if (!settingsReady) {
+    return (
+      <SafeAreaView style={styles.safe}>
+        <View style={styles.settingsLoading}>
+          {settingsError || error ? (
+            <Text accessibilityRole="alert" style={styles.error}>{settingsError || error}</Text>
+          ) : (
+            <ActivityIndicator accessibilityLabel="Loading app settings" />
+          )}
+        </View>
+      </SafeAreaView>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.safe}>
       <View style={styles.container}>
@@ -433,6 +571,7 @@ export default function App() {
             removeClippedSubviews={false}
             showsVerticalScrollIndicator={false}
             stickyHeaderIndices={!loading && !error && !firstUse ? stickySummaryIndices : noStickyIndices}
+            {...navigationScrollProps}
             renderItem={renderExpenseListItem}
           />
         <BottomSheet
@@ -491,13 +630,20 @@ export default function App() {
             accessibilityElementsHidden={!showInsights || showMore}
             importantForAccessibility={showInsights && !showMore ? 'auto' : 'no-hide-descendants'}
           >
-            <InsightsScreen database={db} revision={revision} />
+            <InsightsScreen database={db} revision={revision} navigationScrollProps={navigationScrollProps} />
           </View>
         )}
+        {!!recurringError && <Text accessibilityRole="alert" style={{ color: '#a01830', padding: 12 }}>{recurringError}</Text>}
         {showMore && (
           <MoreScreen
             database={db}
             revision={revision}
+            onRecurringChanged={() => setRevision((value) => value + 1)}
+            settings={settings}
+            settingsDisabled={!settingsReady || settingsBusy}
+            settingsError={settingsError}
+            onSettingChange={updateSetting}
+            navigationScrollProps={navigationScrollProps}
             onDeveloperOptions={() => {
               setEditingTag(null);
               setMoreSheetPage('more');
@@ -515,7 +661,7 @@ export default function App() {
             }}
           />
         )}
-        <View style={styles.nav}>
+        <View style={[styles.nav, navHidden && styles.navHidden]} pointerEvents={navHidden ? 'none' : 'auto'} accessibilityElementsHidden={navHidden} importantForAccessibility={navHidden ? 'no-hide-descendants' : 'auto'}>
           <View style={styles.navBar} />
           <Pressable
             style={({ pressed }) => [styles.navLeft, pressed && styles.navPressed]}
@@ -524,7 +670,7 @@ export default function App() {
             accessibilityState={{ disabled: !db }}
             disabled={!db}
             onPressIn={() => {
-              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+              if (settings.hapticFeedbackEnabled) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
             }}
             onPress={() => {
               setHasVisitedInsights(true);
@@ -536,7 +682,8 @@ export default function App() {
               }
             }}
           >
-            <Icon asset={showInsights && !showMore ? artwork.receipt : artwork.insights} size={24} />
+            <Icon asset={showInsights && !showMore ? artwork.receipt : artwork.insights} size={settings.showNavigationLabels ? 20 : 24} />
+            {settings.showNavigationLabels && <Text style={styles.navLabel}>{showInsights && !showMore ? 'Expenses' : 'Insights'}</Text>}
           </Pressable>
           <Pressable
             style={styles.navPlus}
@@ -545,7 +692,7 @@ export default function App() {
             onPressIn={() => {
               setPlusPressed(true);
               animatePlus(0.9);
-              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
+              if (settings.hapticFeedbackEnabled) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
                 () => {},
               );
             }}
@@ -561,12 +708,13 @@ export default function App() {
               pointerEvents="none"
               style={[styles.plusHalo, { opacity: plusPressed ? 0.21 : 0 }]}
             />
-            <Animated.View style={{ transform: [{ scale: plusScale }] }}>
+            <Animated.View style={{ transform: [{ scale: plusScale }, { scale: idleScale }] }}>
               <LinearGradient
                 colors={['#6654e8', '#927bff', '#39bfe8']}
                 style={styles.plusGradient}
               >
-                <Icon asset={artwork.plus} size={40} />
+                <Icon asset={artwork.plus} size={settings.showNavigationLabels ? 32 : 40} />
+                {settings.showNavigationLabels && <Text style={styles.plusLabel}>Add</Text>}
               </LinearGradient>
             </Animated.View>
           </Pressable>
@@ -575,11 +723,12 @@ export default function App() {
             accessibilityRole="button"
             accessibilityLabel="More"
             onPressIn={() => {
-              void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+              if (settings.hapticFeedbackEnabled) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
             }}
             onPress={() => setShowMore(true)}
           >
-            <Icon asset={artwork.more} size={24} />
+            <Icon asset={artwork.more} size={settings.showNavigationLabels ? 20 : 24} />
+            {settings.showNavigationLabels && <Text style={styles.navLabel}>More</Text>}
           </Pressable>
         </View>
         <MoreSheet
@@ -686,6 +835,7 @@ export default function App() {
 }
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: '#f6f7fc' },
+  settingsLoading: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   container: { flex: 1 },
   screenArea: { ...StyleSheet.absoluteFill, paddingHorizontal: 20 },
   inactiveScreen: { opacity: 0 },
@@ -869,6 +1019,9 @@ const styles = StyleSheet.create({
     width: 280,
     height: 82,
   },
+  navHidden: { opacity: 0 },
+  navLabel: { color: '#22205c', fontSize: 9, fontWeight: '600' },
+  plusLabel: { color: '#fff', fontSize: 10, fontWeight: '600' },
   navBar: {
     position: 'absolute',
     top: 20,

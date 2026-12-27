@@ -1,5 +1,11 @@
 # Savingsail project context
 
+The user marked the About screen complete on 6 December. A release tagging convention and automation remain separate open work.
+
+The user chose to show only the app version in About and map that version to a GitHub tag. The separate build row was removed. A release tagging convention and automation have not yet been established.
+
+The user marked the Tags flow in More complete on 6 December. Individual device, accessibility and failure-case checks were not specified. The remaining More destinations are tracked separately in the feature draft.
+
 The user selected the proposed list of 100 expense-related named icon choices for the tag picker, replacing the full catalog in the picker. Choices are filtered by device availability and searchable by friendly name or SF Symbol name. The list includes repeated symbols with different labels, as presented to the user. Previously stored symbols retain their existing display support. TypeScript and iOS bundling passed; interactive device verification remains pending.
 
 The user requested a ninth tag color and equal spacing across the palette. The palette now has nine evenly sized choices, with a darker matching icon color for the added shade. TypeScript and iOS bundling passed; visual verification remains pending.
@@ -127,3 +133,9 @@ Feature 2 work started on branch codex/feature-2-expense-entry. The database now
 On 3 December the user reported slow switching between Expenses and Insights and insufficient button feedback. The navigation now retains visited screens, refreshes Insights when its data changes, and gives the side navigation buttons pressed and haptic feedback. Interactive verification of the perceived speed and haptics remains pending.
 
 The user supplied the Penpot design and session for Feature 2. The capture, text entry, review and manual entry screens were inspected. A first implementation connects the plus button to text extraction, manual drafts, review and transactional saving with existing-tag associations. TypeScript and an iOS Metro export passed. Device interaction, model accuracy, transaction failure and visual matching remain unverified. The current interface uses a text date field and lacks the designed date picker, review total and populated expense tag presentation. Tag creation remains deferred, so a fresh database currently contains no tags. Feature 2 is incomplete.
+
+On 6 December the user authorized implementation of recurring expenses and supplied the form and eight-interval schedule designs. Recurring rules generate expenses automatically on app open/foreground, including missed occurrences; see the decisions log for boundary and pause/resume rules. The initial implementation passed TypeScript, iOS bundling and a local SQLite catch-up check; interactive device verification remains open.
+
+The user confirmed the four app-setting defaults and requested toggles. Settings now persist in the normal local app database and control navigation labels, scroll visibility, decorative idle animation and navigation haptics. TypeScript, iOS bundling and local persistence checks passed; interactive and physical-device verification remains open.
+
+Settings initialization now seeds defaults once, with a one-time migration for existing databases that preserves saved choices. A missing setting uses its default in memory until the user changes it; the toggle then creates the missing row. Local SQLite migration and persistence checks passed; device restart verification remains open.

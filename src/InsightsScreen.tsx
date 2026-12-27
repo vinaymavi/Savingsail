@@ -1,5 +1,5 @@
 import { memo, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewProps } from 'react-native';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { readExpenses, type Expense } from './database';
 import { amountInMinorUnits, summarizeExpenses, type TagTotal } from './utils/insights';
@@ -33,9 +33,10 @@ function SpendingTagRow({ tag, total }: { tag: TagTotal; total: bigint }) {
   );
 }
 
-function InsightsScreen({ database, revision }: {
+function InsightsScreen({ database, revision, navigationScrollProps }: {
   database: SQLiteDatabase;
   revision: number;
+  navigationScrollProps: Pick<ScrollViewProps, 'onScroll' | 'onScrollBeginDrag' | 'onScrollEndDrag' | 'scrollEventThrottle'>;
 }) {
   const [months, setMonths] = useState(1);
   const [picker, setPicker] = useState(false);
@@ -100,7 +101,7 @@ function InsightsScreen({ database, revision }: {
           <ActivityIndicator accessibilityLabel="Loading insights" />
         </View>
       ) : error ? <Text accessibilityRole="alert">{error}</Text> : (
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} {...navigationScrollProps}>
           <Text accessibilityRole="header" style={styles.title}>Insights</Text>
           <Pressable accessibilityRole="button" style={styles.period} onPress={() => { setPendingMonths(months); setPicker(true); }}>
             <Text style={styles.link}>{periodLabel} ▾</Text>

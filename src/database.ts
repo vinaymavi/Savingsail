@@ -1,5 +1,6 @@
 import * as SQLite from 'expo-sqlite';
 import { defaultTags } from './defaultTags';
+import { seedInitialSettings } from './settings';
 
 export type Expense = {
   id: number;
@@ -74,6 +75,29 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
     expense_id INTEGER NOT NULL REFERENCES expenses(id),
     tag_id TEXT NOT NULL REFERENCES tags(id),
     PRIMARY KEY (expense_id, tag_id)
+  );
+  CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY NOT NULL,
+    value INTEGER NOT NULL CHECK (value IN (0, 1))
+  );
+  CREATE TABLE IF NOT EXISTS recurring_rules (
+    id INTEGER PRIMARY KEY NOT NULL,
+    amount INTEGER NOT NULL,
+    description TEXT,
+    frequency TEXT NOT NULL CHECK (frequency IN ('weekly', '2weeks', '3weeks', 'monthly', '2months', '3months', '6months', 'yearly')),
+    active INTEGER NOT NULL DEFAULT 1,
+    next_date TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS recurring_tags (
+    rule_id INTEGER NOT NULL REFERENCES recurring_rules(id),
+    tag_id TEXT NOT NULL REFERENCES tags(id),
+    PRIMARY KEY (rule_id, tag_id)
+  );
+  CREATE TABLE IF NOT EXISTS recurring_occurrences (
+    rule_id INTEGER NOT NULL REFERENCES recurring_rules(id),
+    occurrence_date TEXT NOT NULL,
+    expense_id INTEGER,
+    PRIMARY KEY (rule_id, occurrence_date)
   );`);
 
   const columns = await db.getAllAsync<{ name: string; type: string }>('PRAGMA table_info(expenses)');
@@ -93,6 +117,14 @@ export async function initializeDatabase(db: SQLite.SQLiteDatabase) {
       await transaction.execAsync('ALTER TABLE tags ADD COLUMN color TEXT');
     }
     await transaction.execAsync('CREATE TABLE IF NOT EXISTS app_migrations (name TEXT PRIMARY KEY NOT NULL)');
+    const settingsSeeded = await transaction.getFirstAsync<{ name: string }>(
+      'SELECT name FROM app_migrations WHERE name = ?', 'app-settings-v1',
+    );
+    if (!settingsSeeded) {
+      await seedInitialSettings(transaction);
+      await transaction.runAsync('INSERT INTO app_migrations (name) VALUES (?)', 'app-settings-v1');
+    }
+
     const seeded = await transaction.getFirstAsync<{ name: string }>(
       'SELECT name FROM app_migrations WHERE name = ?', 'default-tags-v1',
     );
@@ -277,7 +309,7 @@ export async function replaceDeveloperTestData(
   }
 
   await db.withExclusiveTransactionAsync(async (transaction) => {
-    await transaction.execAsync('DELETE FROM expense_tags; DELETE FROM expenses; DELETE FROM tags;');
+    await transaction.execAsync('DELETE FROM recurring_occurrences; DELETE FROM recurring_tags; DELETE FROM recurring_rules; DELETE FROM expense_tags; DELETE FROM expenses; DELETE FROM tags;');
     for (const tag of tags) {
       await transaction.runAsync('INSERT INTO tags (id, name, icon, color) VALUES (?, ?, ?, ?)', tag.id, tag.name, tag.icon ?? null, tag.color ?? null);
     }
